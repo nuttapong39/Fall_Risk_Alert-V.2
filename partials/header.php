@@ -22,6 +22,19 @@ $initials = mb_substr($displayName, 0, 1, 'UTF-8');
 
 function ckh_active($key, $cur) { return $key === $cur ? ' active' : ''; }
 function ckh_group_open($keys, $cur) { return in_array($cur, $keys, true) ? ' open' : ''; }
+require_once __DIR__ . '/icons.php';
+require_once __DIR__ . '/nav_counts.php';
+function ckh_nav_item(array $it, string $cur, array $counts): string {
+  [$key, $href, $icon, $label] = $it;
+  $h = '<a href="' . $href . '" class="nav-item' . ckh_active($key, $cur) . '"><span class="nav-ic">' . ic($icon, 17) . '</span><span>' . $label . '</span>';
+  if (isset($counts[$key])) {
+    $c = $counts[$key];
+    $t = 'ยังไม่ส่ง ' . $c['n'] . ' รายการใน 30 วัน' . ($c['failed'] ? ' (ส่งไม่สำเร็จ ' . $c['failed'] . ')' : '');
+    $h .= '<span class="nav-count' . ($c['failed'] ? ' has-fail' : '') . '" title="' . $t . '">' . $c['n'] . '</span>';
+  }
+  if ($key === 'about') $h .= '<span class="nav-badge is-new" id="navAboutBadge" hidden></span>';
+  return $h . '</a>';
+}
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -566,6 +579,7 @@ a.nav-item.logout-item:hover .nav-ic {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 </style>
+<?php require __DIR__ . '/shell_style.php'; ?>
 <?= $EXTRA_HEAD ?>
 </head>
 <body>
@@ -581,7 +595,7 @@ a.nav-item.logout-item:hover .nav-ic {
     <a href="index.php" class="brand-link">
       <img src="img/Logo_CKHospital.png" alt="Logo" class="brand-logo"
            onerror="this.style.display='none'; this.nextElementSibling.style.display='grid'">
-      <div class="brand-logo-ic" style="display:none"><span class="msi">monitor_heart</span></div>
+      <div class="brand-logo-ic" style="display:none"><?= ic('bell-ring', 20) ?></div>
       <div>
         <div class="brand-title">MedAlert <span class="brand-version">V.<?= htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '0.0.0') ?></span></div>
         <div class="brand-sub"><?= htmlspecialchars(defined('HOSPITAL_SHORT') ? HOSPITAL_SHORT : 'รพ.เชียงกลาง') ?></div>
@@ -591,111 +605,55 @@ a.nav-item.logout-item:hover .nav-ic {
 
   <!-- Nav -->
   <nav class="sidebar-nav">
+<?php
+(function (string $cur, array $counts) {
+$navTop = [
+  ['home','index.php','house','หน้าหลัก'],
+  ['dashboard','dashboard.php','bar-chart-3','แดชบอร์ด'],
+];
+$navGroups = [
+  'patient' => ['กลุ่มผู้ป่วย', [
+    ['accident','accident_queue_ui.php','car','พ.ร.บ.'],
+    ['fracture','fracture_queue_ui.php','bone','พลัดตกหกล้ม'],
+    ['patient','patient.php','brain','กลุ่มเสี่ยงจิตเวช'],
+    ['drug','drugitems01.php','pill','กลุ่มเสี่ยงยาอันตราย'],
+    ['sexual','sexual.php','shield-alert','ผู้ถูกกระทำรุนแรง'],
+  ]],
+  'disease' => ['โรคติดต่อ', [
+    ['covid','covid_queue_ui.php','biohazard','Covid-19'],
+    ['dengue','dengue_queue_ui.php','thermometer','ไข้เลือดออก'],
+    ['lepto','Leptospira.php','rat','เลปโตสไปโรสิส'],
+    ['scrub','scrubtyphus.php','bug','สครับไทฟัส'],
+  ]],
+  'support' => ['เภสัชและแล็บ', [
+    ['pharm','pharm_lab_queue_ui.php','flask-conical','Lab วิกฤต'],
+    ['lab_hemato','lab_hemato_queue_ui.php','droplet','Hematocrit'],
+    ['had','had_queue_ui.php','triangle-alert','HAD Alert'],
+    ['drugs_alert','drugs_alert.php','pill-bottle','Drug Alert'],
+  ]],
+  'settings' => ['ตั้งค่าระบบ', [
+    ['settings','settings.php','settings','ตั้งค่าทั่วไป'],
+    ['db_config','db_config_admin.php','database','ฐานข้อมูล'],
+    ['moph_keys','moph_keys_admin.php','key-round','MOPH Key และ Telegram'],
+    ['flex_editor','flex_editor.php','palette','ข้อความ LINE'],
+    ['about','about.php','info','เกี่ยวกับระบบ'],
+  ]],
+];
+?>
+    <div class="nav-section-label">ภาพรวม</div>
+    <?php foreach ($navTop as $it) echo ckh_nav_item($it, $cur, $counts); ?>
 
-    <!-- เมนูหลัก -->
-    <div class="nav-section-label">เมนูหลัก</div>
-
-    <a href="index.php" class="nav-item<?= ckh_active('home', $PAGE_KEY) ?>">
-      <span class="nav-ic"><span class="msi">home</span></span>
-      <span>หน้าหลัก</span>
-    </a>
-    <a href="dashboard.php" class="nav-item<?= ckh_active('dashboard', $PAGE_KEY) ?>">
-      <span class="nav-ic"><span class="msi">show_chart</span></span>
-      <span>Dashboard</span>
-    </a>
-
-    <!-- กลุ่มคนไข้ -->
-    <div class="nav-group" data-grp="patient">
+    <?php foreach ($navGroups as $grp => [$title, $items]): ?>
+    <div class="nav-group" data-grp="<?= $grp ?>">
       <button type="button" class="nav-group-head" onclick="toggleNavGroup(this)">
-        <span>กลุ่มคนไข้</span><span class="msi nav-group-arrow">expand_more</span>
+        <span><?= $title ?></span><?= ic('chevron-down', 14, 'nav-group-arrow') ?>
       </button>
       <div class="nav-group-items">
-        <a href="patient.php" class="nav-item<?= ckh_active('patient', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">stethoscope</span></span><span>กลุ่มเสี่ยงจิตเวช</span>
-        </a>
-        <a href="drugitems01.php" class="nav-item<?= ckh_active('drug', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">medical_services</span></span><span>กลุ่มเสี่ยงยาอันตราย</span>
-        </a>
-        <a href="sexual.php" class="nav-item<?= ckh_active('sexual', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">shield_person</span></span><span>ผู้ถูกข่มขืน / ทำร้าย</span>
-        </a>
-        <a href="accident_queue_ui.php" class="nav-item<?= ckh_active('accident', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">car_crash</span></span><span>คนไข้ พ.ร.บ.</span>
-        </a>
-        <a href="fracture_queue_ui.php" class="nav-item<?= ckh_active('fracture', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">falling</span></span><span>พลัดตก / หกล้ม</span>
-          <span class="nav-badge">Feature หลัก</span>
-        </a>
+        <?php foreach ($items as $it) echo ckh_nav_item($it, $cur, $counts); ?>
       </div>
     </div>
-
-    <!-- เฝ้าระวังโรคติดต่อ -->
-    <div class="nav-group" data-grp="disease">
-      <button type="button" class="nav-group-head" onclick="toggleNavGroup(this)">
-        <span>เฝ้าระวังโรคติดต่อ</span><span class="msi nav-group-arrow">expand_more</span>
-      </button>
-      <div class="nav-group-items">
-        <a href="covid_queue_ui.php" class="nav-item<?= ckh_active('covid', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">coronavirus</span></span><span>Covid-19</span>
-        </a>
-        <a href="dengue_queue_ui.php" class="nav-item<?= ckh_active('dengue', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">pest_control</span></span><span>ไข้เลือดออก</span>
-        </a>
-        <a href="Leptospira.php" class="nav-item<?= ckh_active('lepto', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">pets</span></span><span>เลปโตสไปโรสิส</span>
-        </a>
-        <a href="scrubtyphus.php" class="nav-item<?= ckh_active('scrub', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">bug_report</span></span><span>สครับไทฟัส</span>
-        </a>
-      </div>
-    </div>
-
-    <!-- งานสนับสนุน -->
-    <div class="nav-group" data-grp="support">
-      <button type="button" class="nav-group-head" onclick="toggleNavGroup(this)">
-        <span>งานสนับสนุน</span><span class="msi nav-group-arrow">expand_more</span>
-      </button>
-      <div class="nav-group-items">
-        <a href="pharm_lab_queue_ui.php" class="nav-item<?= ckh_active('pharm', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">medication</span></span><span>งานเภสัชกรรม</span>
-          <span class="nav-badge">Feature หลัก</span>
-        </a>
-        <a href="lab_hemato_queue_ui.php" class="nav-item<?= ckh_active('lab_hemato', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">bloodtype</span></span><span>Hematocrit Alert</span>
-        </a>
-        <a href="had_queue_ui.php" class="nav-item<?= ckh_active('had', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">medication_liquid</span></span><span>HAD Alert</span>
-        </a>
-        <a href="drugs_alert.php" class="nav-item<?= ckh_active('drugs_alert', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">pill</span></span><span>Drug Alert</span>
-        </a>
-      </div>
-    </div>
-
-    <!-- ตั้งค่าระบบ -->
-    <div class="nav-group" data-grp="settings">
-      <button type="button" class="nav-group-head" onclick="toggleNavGroup(this)">
-        <span>ตั้งค่าระบบ</span><span class="msi nav-group-arrow">expand_more</span>
-      </button>
-      <div class="nav-group-items">
-        <a href="settings.php" class="nav-item<?= ckh_active('settings', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">tune</span></span><span>ตั้งค่าระบบ</span>
-        </a>
-        <a href="db_config_admin.php" class="nav-item<?= ckh_active('db_config', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">storage</span></span><span>ตั้งค่าฐานข้อมูล</span>
-        </a>
-        <a href="moph_keys_admin.php" class="nav-item<?= ckh_active('moph_keys', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">key</span></span><span>MOPH ALERT KEY</span>
-        </a>
-        <a href="flex_editor.php" class="nav-item<?= ckh_active('flex_editor', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">palette</span></span><span>ปรับแต่ง Flex Message</span>
-        </a>
-        <a href="about.php" class="nav-item<?= ckh_active('about', $PAGE_KEY) ?>">
-          <span class="nav-ic"><span class="msi">info</span></span><span>เกี่ยวกับระบบ</span>
-          <span class="nav-badge is-new" id="navAboutBadge" hidden></span>
-        </a>
-      </div>
-    </div>
+    <?php endforeach; ?>
+<?php })($PAGE_KEY, nav_queue_counts($dbcon ?? null)); ?>
 
   </nav>
   <script>
@@ -735,7 +693,7 @@ a.nav-item.logout-item:hover .nav-ic {
   <!-- Sidebar footer: logout -->
   <div class="sidebar-footer">
     <a href="#" id="logoutBtn" class="nav-item logout-item">
-      <span class="nav-ic"><span class="msi">logout</span></span>
+      <span class="nav-ic"><?= ic('log-out', 17) ?></span>
       <span>ออกจากระบบ</span>
     </a>
   </div>
@@ -768,11 +726,6 @@ a.nav-item.logout-item:hover .nav-ic {
         <div class="topbar-time" id="tbTime">—</div>
       </div>
 
-      <!-- Notification -->
-      <button class="topbar-btn" aria-label="การแจ้งเตือน" title="การแจ้งเตือน">
-        <span class="msi">notifications</span>
-      </button>
-
       <!-- User -->
       <div class="topbar-user" id="topbarUserBtn" role="button" tabindex="0"
            aria-label="เมนูผู้ใช้">
@@ -793,4 +746,5 @@ a.nav-item.logout-item:hover .nav-ic {
 
   <!-- ===== PAGE CONTENT ===== -->
   <main id="ckh-content">
+    <?php require_once __DIR__ . '/page_art.php'; ckh_page_art($PAGE_KEY); ?>
     <div class="content-inner">

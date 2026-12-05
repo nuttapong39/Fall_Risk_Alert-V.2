@@ -1,16 +1,30 @@
 <?php
 /**
  * accident_queue_ui.php
- * คิวแจ้งเตือน พ.ร.บ. — HR-CENTER 4.0
- * — Sticky action bar (ส่งซ้ำ / Requeue / ล้าง Error)
- * — SweetAlert2 confirm ก่อน bulk action
- * — DataTable พร้อม Export Excel + Print
+ * คิวแจ้งเตือน พ.ร.บ. — รายการ (ซ้าย) + รายละเอียดและตัวอย่างข้อความ LINE (ขวา)
+ * — แท็บสถานะ ทั้งหมด / ส่งไม่ได้ / รอส่ง / ส่งแล้ว
+ * — ส่งเดี๋ยวนี้ / ให้ส่งรอบถัดไป / ล้างข้อความผิดพลาด ทั้งรายตัวและหลายรายการ (ยืนยันก่อนเสมอ)
+ * — มุมมองตาราง: DataTable พร้อม Export Excel + Print
+ * — ?preview=ID คืน HTML ตัวอย่างการ์ด LINE ของแถวนั้น (ต้อง login)
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/partials/filter_modal.php';   // ปุ่ม+modal แก้เงื่อนไขดึงข้อมูล
 require_once __DIR__ . '/auth_guard.php';
 date_default_timezone_set('Asia/Bangkok');
 mb_internal_encoding('UTF-8');
+
+/* ---------- ตัวอย่างข้อความ LINE ของแถวเดียว (สร้างจาก builder ตัวจริง) ---------- */
+if (isset($_GET['preview'])) {
+    require_once __DIR__ . '/flex_accident.php';
+    require_once __DIR__ . '/partials/flex_html.php';
+    $st = $dbcon->prepare("SELECT * FROM accident_queue WHERE id = :id");
+    $st->execute([':id' => (int)$_GET['preview']]);
+    $r = $st->fetch(PDO::FETCH_ASSOC);
+    header('Content-Type: text/html; charset=utf-8');
+    if (!$r) { http_response_code(404); exit('ไม่พบรายการ'); }
+    echo flex_html(buildAccidentPayload(row_to_utf8($r))['messages'][0]['contents']['body']);
+    exit;
+}
 
 /* ---------- Filters ---------- */
 $start   = isset($_GET['start']) && $_GET['start'] ? $_GET['start'] : date('Y-m-d', strtotime('-90 days'));
@@ -65,16 +79,31 @@ $stmt = $dbcon->prepare($sql);
 $stmt->execute($p);
 $rows = $stmt->fetchAll() ?: [];
 
-/* ---------- KPI ---------- */
-$kpi  = ['total' => 0, 'pending' => 0, 'sent' => 0, 'failed' => 0, 'today' => 0];
-$today = date('Y-m-d');
+/* ---------- สถานะต่อแถว ----------
+ * ตัวเลข 8 ต้องตรงกับ ACCIDENT_MAX_ATTEMPTS ใน accident_worker.php (ครบแล้ว worker หยุดลอง)
+ */
+const ACC_UI_MAX_ATTEMPTS = 8;
+$items  = [];
+$count  = ['all' => 0, 'fail' => 0, 'wait' => 0, 'sent' => 0];
+$latest = '';
 foreach ($rows as $r) {
-    $kpi['total']++;
-    if ((int)$r['status'] === 1) $kpi['sent']++;
-    else                          $kpi['pending']++;
-    if (!empty($r['last_error'])) $kpi['failed']++;
-    if (substr($r['created_at'], 0, 10) === $today) $kpi['today']++;
+    $err     = (string)to_utf8_acc($r['last_error'] ?? '');
+    $stopped = (int)$r['status'] !== 1 && (int)$r['attempt'] >= ACC_UI_MAX_ATTEMPTS;
+    $state   = (int)$r['status'] === 1 ? 'sent' : (($stopped || $err !== '') ? 'fail' : 'wait');
+    $count['all']++; $count[$state]++;
+    $latest = max($latest, (string)$r['created_at']);
+    $items[] = [
+        'id' => (int)$r['id'], 'state' => $state, 'stopped' => $stopped,
+        'hn' => (string)$r['hn'], 'an' => (string)$r['an'],
+        'name' => (string)to_utf8_acc($r['fullname']),
+        'date' => (string)$r['regdate'], 'time' => (string)$r['regtime'],
+        'pttype' => (string)$r['pttype'], 'pttname' => (string)to_utf8_acc($r['pttname']),
+        'attempt' => (int)$r['attempt'], 'tried' => (string)$r['last_attempt_at'],
+        'created' => (string)$r['created_at'], 'sent' => (string)$r['sent_at'],
+        'ref' => (string)$r['out_ref'], 'error' => $err,
+    ];
 }
+$defaultCodes = implode(', ', module_filter('accident')['pttypes']);
 
 /* ---------- Flash message ---------- */
 $flash = '';
@@ -101,43 +130,52 @@ $PAGE_TITLE = 'คิวแจ้งเตือน พ.ร.บ.';
 $PAGE_KEY   = 'accident';
 $EXTRA_HEAD = '
 <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
-<link href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap5.min.css" rel="stylesheet">
 <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
 <style>
-  .filter-card { padding: 1rem 1.15rem; margin-bottom: 1rem; }
-  .filter-card label { font-size: .82rem; color: #64748b; margin-bottom: .25rem; }
+  .q-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .q-tile { width:42px; height:42px; border-radius:11px; display:grid; place-items:center; background:#92400e; color:#fff; flex:none; }
+  .q-head h1 { font-size:1.3rem; margin:0; }
+  .q-sub { font-size:.8rem; color:var(--muted); }
+  .q-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  .q-actions .btn, .q-btn { display:inline-flex; align-items:center; gap:6px; }
+  .q-toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .q-tabs { display:flex; gap:4px; background:var(--nav-ic-bg); padding:4px; border-radius:10px; }
+  .q-tabs button { border:0; background:none; border-radius:7px; padding:5px 12px; font:inherit; font-size:.85rem; font-weight:600; color:var(--text); }
+  .q-tabs button[aria-pressed=true] { background:var(--card-bg); box-shadow:var(--card-shadow); }
+  .q-filter { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .q-filter input { width:auto; max-width:180px; }
+  .q-filter .flatpickr-input { width:150px; }
+  .q-split { display:grid; grid-template-columns:minmax(280px,340px) minmax(0,1fr); gap:12px; align-items:start; }
+  .q-split[hidden], .q-tabs[hidden], .q-bulk[hidden] { display:none; }
+  .q-list-head { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--card-border); font-size:.8rem; color:var(--muted); min-height:46px; flex-wrap:wrap; }
+  .q-bulk { display:flex; gap:4px; flex-wrap:wrap; width:100%; }
+  .q-scroll { max-height:calc(100vh - 290px); min-height:300px; overflow-y:auto; }
+  .q-row { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-bottom:1px solid var(--card-border); border-left:3px solid transparent; cursor:pointer; }
+  .q-row.on { background:var(--blue-50); border-left-color:var(--blue); }
+  .q-row input { margin-top:5px; flex:none; }
+  .q-row-main { display:block; flex:1; min-width:0; background:none; border:0; padding:0; text-align:left; font:inherit; color:var(--text); }
+  .q-line { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .q-line + .q-line { margin-top:4px; }
+  .q-meta { font-size:.76rem; color:var(--muted); }
+  .q-chip { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:1px 9px; font-size:.74rem; font-weight:700; white-space:nowrap; flex:none; }
+  .q-chip.fail { background:#fee2e2; color:#991b1b; }
+  .q-chip.wait { background:#fef3c7; color:#92400e; }
+  .q-chip.sent { background:#dcfce7; color:#166534; }
+  .q-detail { padding:18px; }
+  .q-detail h2 { font-size:1.2rem; margin:0; }
+  .q-error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:10px 14px; font-size:.85rem; margin-top:12px; }
+  .q-error pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.75rem; margin:6px 0 0; }
+  .q-cols { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; margin-top:14px; }
+  .q-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; }
+  .q-fields dt { font-size:.74rem; color:var(--muted); font-weight:400; }
+  .q-fields dd { margin:0; font-weight:600; font-size:.9rem; overflow-wrap:anywhere; }
+  .q-history { font-size:.84rem; padding-left:1.2rem; margin:6px 0 0; }
+  .q-preview { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; color:#111827; line-height:1.4; min-height:120px; }
+  .q-foot { display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--card-border); margin-top:16px; padding-top:14px; }
+  .q-empty { padding:40px 16px; text-align:center; color:var(--muted); font-size:.88rem; }
+  @media (max-width: 1399.98px) { .q-cols { grid-template-columns:minmax(0,1fr); } .q-preview { max-width:340px; } }
+  @media (max-width: 767.98px) { .q-split { grid-template-columns:minmax(0,1fr); } .q-filter { margin-left:0; } }
 
-  /* Floating action bar — centered pill (ตาม pattern ใหม่แบบ had/lab_hemato) */
-  #accBar {
-    position: fixed;
-    left: 50%; bottom: 18px;
-    transform: translateX(-50%) translateY(120%);
-    z-index: 1050;
-    background: #0f172a;
-    padding: 10px 16px;
-    border-radius: 999px;
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    transition: transform .22s;
-    box-shadow: 0 10px 30px rgba(0,0,0,.3);
-  }
-  #accBar.show { transform: translateX(-50%) translateY(0); }
-
-  .acc-bar-btn {
-    border: none; border-radius: 999px; font-size: .82rem; padding: .35rem .8rem;
-    display: inline-flex; align-items: center; gap: .3rem; cursor: pointer;
-    transition: opacity .2s, transform .1s; font-family: inherit;
-  }
-  .acc-bar-btn:hover  { opacity: .88; }
-  .acc-bar-btn:active { transform: scale(.97); }
-  .acc-bar-btn-send    { background: linear-gradient(135deg,#22c55e,#16a34a); color:#fff; }
-  .acc-bar-btn-requeue { background: linear-gradient(135deg,#f59e0b,#d97706); color:#fff; }
-  .acc-bar-btn-clear   { background: transparent; color:#f87171; border:1px solid #f87171; }
-  .acc-bar-btn-cancel  { background: rgba(255,255,255,.1); color:#94a3b8; }
-
-  /* Padding so last row is not hidden behind sticky bar */
-  .content-bottom-pad { padding-bottom: 80px; }
-
-  /* ── Sync modal ── */
   #accSyncResult { display:none; border-radius:8px; padding:10px 14px; font-size:.85rem; font-weight:500; margin-top:10px }
   #accSyncResult.ok  { background:#dcfce7; color:#166534 }
   #accSyncResult.err { background:#fee2e2; color:#991b1b }
@@ -158,151 +196,95 @@ require_once __DIR__ . '/partials/header.php';
 </div>
 <?php endif; ?>
 
-<!-- Page header -->
-<div class="page-header">
-  <h1><span class="msi text-warning me-2">car_crash</span><?= htmlspecialchars($PAGE_TITLE) ?></h1>
-  <div class="d-flex gap-2">
+<div class="q-head">
+  <span class="q-tile"><?= ic('car', 22) ?></span>
+  <div>
+    <h1>พ.ร.บ. และประกันสังคมต่างจังหวัด</h1>
+    <div class="q-sub">รหัสสิทธิที่ดึง <?= htmlspecialchars($defaultCodes) ?><?= $latest ? ' · เข้าคิวล่าสุด ' . htmlspecialchars(substr($latest, 0, 16)) : '' ?></div>
+  </div>
+  <div class="q-actions">
     <?= filter_edit_button('accident') ?>
-    <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#accSyncModal">
-      <span class="msi me-1">sync</span> Sync จาก HOSxP
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="qViewBtn" aria-pressed="false">
+      <?= ic('table', 15) ?> <span>มุมมองตาราง</span>
     </button>
-    <a href="accident_queue_ui.php" class="btn btn-outline-secondary btn-sm">
-      <span class="msi me-1">undo</span>รีเซ็ต
-    </a>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#accSyncModal">
+      <?= ic('download', 15) ?> ดึงข้อมูลจาก HOSxP
+    </button>
   </div>
 </div>
 <?= filter_flash_html() ?>
 
-<!-- KPI -->
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-slate"><span class="msi">list</span></div>
-      <div><p class="kpi-label">ทั้งหมด</p><p class="kpi-value"><?= number_format($kpi['total']) ?></p></div>
-    </div>
+<div class="q-toolbar">
+  <div class="q-tabs" id="qTabs">
+    <?php foreach (['all'=>'ทั้งหมด','fail'=>'ส่งไม่ได้','wait'=>'รอส่ง','sent'=>'ส่งแล้ว'] as $k => $label): ?>
+      <button type="button" data-tab="<?= $k ?>" aria-pressed="<?= $k === 'all' ? 'true' : 'false' ?>"><?= $label ?> <?= $count[$k] ?></button>
+    <?php endforeach; ?>
   </div>
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-amber"><span class="msi">schedule</span></div>
-      <div><p class="kpi-label">ค้างส่ง</p><p class="kpi-value" style="color:#d97706"><?= number_format($kpi['pending']) ?></p></div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-green"><span class="msi">check_circle</span></div>
-      <div><p class="kpi-label">ส่งสำเร็จ</p><p class="kpi-value" style="color:#059669"><?= number_format($kpi['sent']) ?></p></div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-blue"><span class="msi">today</span></div>
-      <div><p class="kpi-label">วันนี้</p><p class="kpi-value" style="color:#1d4ed8"><?= number_format($kpi['today']) ?></p></div>
-    </div>
-  </div>
-</div>
-
-<!-- Filter -->
-<div class="card filter-card">
-  <form class="row g-2 align-items-end" method="get">
-    <div class="col-sm-6 col-md-2">
-      <label>ตั้งแต่วันที่</label>
-      <input type="date" class="form-control form-control-sm" name="start" value="<?= htmlspecialchars($start) ?>">
-    </div>
-    <div class="col-sm-6 col-md-2">
-      <label>ถึงวันที่</label>
-      <input type="date" class="form-control form-control-sm" name="end" value="<?= htmlspecialchars($end) ?>">
-    </div>
-    <div class="col-sm-6 col-md-2">
-      <label>สถานะ</label>
-      <select class="form-select form-select-sm" name="status">
-        <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>ทั้งหมด</option>
-        <option value="0"   <?= $status === '0'   ? 'selected' : '' ?>>ค้างส่ง</option>
-        <option value="1"   <?= $status === '1'   ? 'selected' : '' ?>>ส่งแล้ว</option>
-      </select>
-    </div>
-    <div class="col-sm-6 col-md-3">
-      <label>pttypes (คั่นด้วย ,)</label>
-      <input type="text" class="form-control form-control-sm" name="pttypes"
-             value="<?= htmlspecialchars($pttypes) ?>" placeholder="เช่น 33,35,36,39">
-    </div>
-    <div class="col-sm-6 col-md-3 d-flex gap-2 align-items-end">
-      <button class="btn btn-sm btn-primary flex-grow-1">
-        <span class="msi me-1">search</span> ค้นหา
-      </button>
-      <a class="btn btn-sm btn-outline-secondary" href="accident_queue_ui.php" title="รีเซ็ตตัวกรอง">
-        <span class="msi">undo</span>
-      </a>
-    </div>
+  <form class="q-filter" method="get">
+    <input type="date" class="form-control form-control-sm" name="start" value="<?= htmlspecialchars($start) ?>" aria-label="ตั้งแต่วันที่">
+    <span class="q-meta">ถึง</span>
+    <input type="date" class="form-control form-control-sm" name="end" value="<?= htmlspecialchars($end) ?>" aria-label="ถึงวันที่">
+    <input type="text" class="form-control form-control-sm" name="pttypes" value="<?= htmlspecialchars($pttypes) ?>" placeholder="สิทธิ: ทั้งหมด" aria-label="รหัสสิทธิ คั่นด้วย ,">
+    <button class="btn btn-outline-primary btn-sm q-btn"><?= ic('filter', 14) ?> แสดง</button>
+    <a class="btn btn-outline-secondary btn-sm q-btn" href="accident_queue_ui.php" title="รีเซ็ตตัวกรอง" aria-label="รีเซ็ตตัวกรอง"><?= ic('rotate-ccw', 15) ?></a>
+    <input type="search" class="form-control form-control-sm" id="qSearch" placeholder="ค้นหา HN / AN / ชื่อ" aria-label="ค้นหา">
   </form>
 </div>
 
-<!-- Table -->
-<div class="card content-bottom-pad">
-  <div class="card-header d-flex align-items-center justify-content-between">
-    <span><span class="msi me-2 text-warning">table</span>รายการคิวแจ้งเตือน พ.ร.บ.</span>
-    <span class="badge bg-secondary"><?= count($rows) ?> รายการ</span>
+<!-- รายการ + รายละเอียด -->
+<div class="q-split" id="qSplit">
+  <div class="card">
+    <div class="q-list-head">
+      <input class="form-check-input mt-0" type="checkbox" id="qAll" aria-label="เลือกทุกรายการที่แสดง">
+      <span id="qInfo"></span>
+      <div class="q-bulk" id="qBulk" hidden>
+        <button type="button" class="btn btn-primary btn-sm q-btn" data-bulk="send_now"><?= ic('send', 14) ?> ส่งเดี๋ยวนี้</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm q-btn" data-bulk="requeue"><?= ic('clock', 14) ?> ส่งรอบถัดไป</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm q-btn" data-bulk="clear_error"><?= ic('eraser', 14) ?> ล้างข้อผิดพลาด</button>
+      </div>
+    </div>
+    <div class="q-scroll">
+      <div id="qList"></div>
+      <div class="p-2 text-center" id="qMoreWrap" hidden><button type="button" class="btn btn-link btn-sm" id="qMore">แสดงเพิ่ม</button></div>
+    </div>
   </div>
-  <div class="p-3">
-    <form id="bulkForm" method="post" action="accident_queue_action.php">
-      <input type="hidden" name="token"  value="<?= htmlspecialchars(ACCIDENT_UI_ACTION_TOKEN) ?>">
-      <input type="hidden" name="action" id="accAction" value="">
+  <div class="card q-detail" id="qDetail" aria-live="polite"></div>
+</div>
 
-      <div class="table-responsive">
-        <table id="tblAcc" class="table table-hover align-middle nowrap mb-0" style="width:100%">
-          <thead>
-            <tr>
-              <th>
-                <div class="form-check mb-0">
-                  <input class="form-check-input" type="checkbox" id="accAll">
-                </div>
-              </th>
-              <th>ID</th><th>สถานะ</th><th>HN</th><th>AN</th>
-              <th>ชื่อ-สกุล</th><th>วันที่ Reg</th><th>เวลา</th>
-              <th>pttype</th><th>สิทธิ</th><th>Attempt</th>
-              <th>Last Attempt</th><th>Out Ref</th><th>Error</th>
-              <th>Created</th><th>Sent</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($rows as $r): ?>
-            <tr>
-              <td>
-                <div class="form-check mb-0">
-                  <input class="form-check-input accchk" type="checkbox"
-                         name="ids[]" value="<?= $r['id'] ?>">
-                </div>
-              </td>
-              <td><?= $r['id'] ?></td>
-              <td>
-                <?php if ((int)$r['status'] === 1): ?>
-                  <span class="status-badge status-ok"><span class="msi">check</span>ส่งแล้ว</span>
-                <?php else: ?>
-                  <span class="status-badge status-pending"><span class="msi">schedule</span>ค้างส่ง</span>
-                <?php endif; ?>
-              </td>
-              <td><strong><?= htmlspecialchars($r['hn']) ?></strong></td>
-              <td><?= htmlspecialchars($r['an']) ?></td>
-              <td><?= htmlspecialchars(to_utf8_acc($r['fullname'])) ?></td>
-              <td><?= htmlspecialchars($r['regdate']) ?></td>
-              <td><?= htmlspecialchars($r['regtime']) ?></td>
-              <td><?= htmlspecialchars($r['pttype']) ?></td>
-              <td style="font-size:.82rem"><?= htmlspecialchars(to_utf8_acc($r['pttname'])) ?></td>
-              <td class="text-center"><?= $r['attempt'] ?></td>
-              <td style="font-size:.82rem"><?= htmlspecialchars($r['last_attempt_at']) ?></td>
-              <td style="font-size:.82rem"><?= htmlspecialchars($r['out_ref']) ?></td>
-              <td style="font-size:.78rem; color:#dc2626; max-width:160px; white-space:normal">
-                <?= htmlspecialchars(to_utf8_acc($r['last_error'])) ?>
-              </td>
-              <td style="font-size:.82rem"><?= htmlspecialchars($r['created_at']) ?></td>
-              <td style="font-size:.82rem"><?= htmlspecialchars($r['sent_at']) ?></td>
-            </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div><!-- /table-responsive -->
-    </form>
+<!-- มุมมองตาราง (ส่งออก Excel / พิมพ์) -->
+<div class="card p-3" id="qTable" hidden>
+  <div class="table-responsive">
+    <table id="tblAcc" class="table table-hover align-middle nowrap mb-0" style="width:100%">
+      <thead><tr>
+        <th>ID</th><th>สถานะ</th><th>HN</th><th>AN</th><th>ชื่อ-สกุล</th><th>วันที่ Reg</th><th>เวลา</th>
+        <th>pttype</th><th>สิทธิ</th><th>Attempt</th><th>Last Attempt</th><th>Out Ref</th><th>Error</th><th>Created</th><th>Sent</th>
+      </tr></thead>
+      <tbody>
+        <?php foreach ($items as $r): ?>
+        <tr>
+          <td><?= $r['id'] ?></td>
+          <td><span class="q-chip <?= $r['state'] ?>"><?= ['fail'=>'ส่งไม่ได้','wait'=>'รอส่ง','sent'=>'ส่งแล้ว'][$r['state']] ?></span></td>
+          <?php foreach (['hn','an','name','date','time','pttype','pttname','attempt','tried','ref','error','created','sent'] as $k): ?>
+          <td<?= $k === 'error' ? ' style="max-width:220px;white-space:normal;color:#b91c1c"' : '' ?>><?= htmlspecialchars((string)$r[$k]) ?></td>
+          <?php endforeach; ?>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
   </div>
 </div>
+
+<form id="bulkForm" method="post" action="accident_queue_action.php" hidden>
+  <input type="hidden" name="token"  value="<?= htmlspecialchars(ACCIDENT_UI_ACTION_TOKEN) ?>">
+  <input type="hidden" name="action" id="accAction" value="">
+  <div id="qIds"></div>
+</form>
+
+<template id="qIcons">
+  <span data-i="fail"><?= ic('circle-x', 13) ?></span><span data-i="wait"><?= ic('clock', 13) ?></span><span data-i="sent"><?= ic('circle-check', 13) ?></span>
+  <span data-i="send"><?= ic('send', 15) ?></span><span data-i="requeue"><?= ic('clock', 15) ?></span><span data-i="clear"><?= ic('eraser', 15) ?></span>
+  <span data-i="history"><?= ic('history', 15) ?></span><span data-i="chat"><?= ic('message-circle', 15) ?></span>
+</template>
 
 <!-- ═══ Sync from HOSxP Modal ═══ -->
 <div class="modal fade" id="accSyncModal" tabindex="-1" aria-labelledby="accSyncModalLabel" aria-hidden="true">
@@ -358,29 +340,6 @@ require_once __DIR__ . '/partials/header.php';
   </div>
 </div>
 
-<!-- ═══ Floating Action Bar ═══ -->
-<div id="accBar">
-  <span class="msi" style="color:#fbbf24">checklist</span>
-  <span id="accCount">0 รายการที่เลือก</span>
-
-  <button type="button" class="acc-bar-btn acc-bar-btn-send"
-          data-action="send_now" data-label="ส่งซ้ำทันที">
-    <span class="msi">send</span> ส่งซ้ำทันที
-  </button>
-  <button type="button" class="acc-bar-btn acc-bar-btn-requeue"
-          data-action="requeue" data-label="Requeue">
-    <span class="msi">refresh</span> Requeue
-  </button>
-  <button type="button" class="acc-bar-btn acc-bar-btn-clear"
-          data-action="clear_error" data-label="ล้าง Error">
-    <span class="msi">backspace</span> ล้าง Error
-  </button>
-
-  <button type="button" class="acc-bar-btn acc-bar-btn-cancel" id="accCancel">
-    <span class="msi">close</span> ยกเลิก
-  </button>
-</div>
-
 <?php render_filter_modal('accident'); ?>
 
 <?php
@@ -388,112 +347,17 @@ $EXTRA_FOOTER = '
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
-<script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
-<script src="https://cdn.datatables.net/responsive/2.5.0/js/responsive.bootstrap5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script>
-$(function(){
-  // ── DataTable ─────────────────────────────────────────────────────────
-  $("#tblAcc").DataTable({
-    responsive: true,
-    autoWidth: false,
-    pageLength: 25,
-    order: [[6, "desc"]],
-    lengthMenu: [[10,25,50,100,-1],["10","25","50","100","ทั้งหมด"]],
-    columnDefs: [
-      { orderable: false, targets: 0 },   // checkbox column
-    ],
-    dom: \'<"row align-items-center mb-2"<"col-sm-6"B><"col-sm-6 text-end"f>>rt<"row mt-2"<"col-sm-5"i><"col-sm-7"p>>\',
-    buttons: [
-      {extend:"excel", text:\'<span class="msi me-1">table_view</span> Excel\',
-       className:"btn btn-sm btn-outline-success",
-       title:"accident_queue_"+new Date().toLocaleDateString("th-TH"),
-       exportOptions:{ columns:":not(:first-child)" }},
-      {extend:"print",  text:\'<span class="msi me-1">print</span> พิมพ์\',
-       className:"btn btn-sm btn-outline-secondary",
-       exportOptions:{ columns:":not(:first-child)" }},
-    ],
-    language:{
-      search:"ค้นหา:", lengthMenu:"แสดง _MENU_ รายการ",
-      info:"แสดง _START_–_END_ จาก _TOTAL_ รายการ",
-      infoEmpty:"ไม่มีข้อมูล",
-      paginate:{previous:"ก่อน",next:"ถัดไป"},
-      zeroRecords:"ไม่พบข้อมูลที่ค้นหา"
-    }
-  });
-
-  // ── Select All ────────────────────────────────────────────────────────
-  document.getElementById("accAll").addEventListener("change", function(){
-    document.querySelectorAll(".accchk").forEach(c => c.checked = this.checked);
-    updateBar();
-  });
-  document.getElementById("tblAcc").addEventListener("change", function(e){
-    if (e.target.classList.contains("accchk")) updateBar();
-  });
-
-  // ── Update floating bar ───────────────────────────────────────────────
-  function updateBar() {
-    const count = document.querySelectorAll(".accchk:checked").length;
-    document.getElementById("accCount").textContent = count + " รายการที่เลือก";
-    const bar = document.getElementById("accBar");
-    if (count > 0) bar.classList.add("show");
-    else           bar.classList.remove("show");
-    // Sync accAll indeterminate — เก็บ tri-state ไว้ (ดีกว่า reference ที่เป็น boolean เดียว)
-    const all  = document.querySelectorAll(".accchk").length;
-    const accAll = document.getElementById("accAll");
-    accAll.checked       = (count === all && all > 0);
-    accAll.indeterminate = (count > 0 && count < all);
-  }
-
-  // ── Cancel selection ─────────────────────────────────────────────────
-  document.getElementById("accCancel").addEventListener("click", function(){
-    document.querySelectorAll(".accchk, #accAll").forEach(c => { c.checked = false; c.indeterminate = false; });
-    updateBar();
-  });
-
-  // ── Bulk action buttons — เก็บ dialog เฉพาะ action ของ accident ไว้
-  // (ต้นแบบที่อีก 9 module เอาไปใช้) เพิ่มแค่ disclaimer "เฉพาะหน้าปัจจุบัน" ─────
-  document.querySelectorAll(".acc-bar-btn[data-action]").forEach(function(btn){
-    btn.addEventListener("click", function(){
-      const action = this.dataset.action;
-      const label  = this.dataset.label;
-      const count  = document.querySelectorAll(".accchk:checked").length;
-      if (count === 0) {
-        Swal.fire({ icon:"warning", title:"กรุณาเลือกรายการ",
-          text:"เลือกรายการในตารางก่อนดำเนินการ", confirmButtonColor:"#d97706" });
-        return;
-      }
-      const icons   = { send_now:"send", requeue:"refresh", clear_error:"backspace" };
-      const colors  = { send_now:"#16a34a", requeue:"#d97706", clear_error:"#dc2626" };
-      const descs   = {
-        send_now:    "ส่งซ้ำทันที (bypass cooldown) สำหรับ " + count + " รายการที่เลือก",
-        requeue:     "รีเซ็ต attempt=0 status=0 สำหรับ " + count + " รายการที่เลือก",
-        clear_error: "ล้างข้อความ Error สำหรับ " + count + " รายการที่เลือก",
-      };
-      Swal.fire({
-        title: label,
-        html:  \'<div class="text-start" style="font-size:.9rem">\' + descs[action] + \' (เฉพาะแถวในหน้าปัจจุบัน)</div>\',
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonText: \'<span class="msi me-1">\' + (icons[action]||"check") + \'</span> ยืนยัน\',
-        cancelButtonText: "ยกเลิก",
-        confirmButtonColor: colors[action] || "#1d4ed8",
-        reverseButtons: true,
-        focusCancel: true,
-      }).then(function(r){
-        if (r.isConfirmed) {
-          document.getElementById("accAction").value = action;
-          document.getElementById("bulkForm").submit();
-        }
-      });
-    });
-  });
-});
-
+window.ACC_ROWS = ' . json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ';
+window.ACC_TAB = ' . json_encode(['0' => 'wait', '1' => 'sent'][$status] ?? 'all') . ';
+</script>
+<script src="assets/js/accident_queue.js?v=' . (int)@filemtime(__DIR__ . '/assets/js/accident_queue.js') . '"></script>
+<script>
 // ── Sync from HOSxP (AJAX) ────────────────────────────────────────────────
 function doAccSync() {
   var btn     = document.getElementById("accSyncBtn");
