@@ -6,6 +6,7 @@ secrets/flex_themes.json
 secrets/module_filters.json
 secrets/moph_endpoint.json
 secrets/alert_windows.json
+secrets/accident_opd_since.json
 secrets/*.bak
 secrets/*.tmp
 *.env

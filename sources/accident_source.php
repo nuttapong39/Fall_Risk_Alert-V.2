@@ -6,7 +6,8 @@
  *
  * หมายเหตุ: accident มี Source Query ที่ "ต่างกันจริง" 2 แบบ (ไม่ใช่สำเนาซ้ำ) จึงเก็บไว้ทั้งคู่:
  *   - ipt  : ผู้ป่วยใน (admission) pttype 33/35/36/39 — ใช้โดย accident_worker.php (cron)
- *   - ovst : ผู้ป่วยนอก (visit)  pttype จากผู้ใช้      — ใช้โดย accident_queue_action.php (ปุ่ม import)
+ *   - ovst : ผู้ป่วยนอก (visit)  — ใช้โดย accident_queue_action.php (ปุ่ม import) และ
+ *            accident_worker.php (cron, เฉพาะ visit แรกในรอบ 30 วันที่ไม่ได้รับเป็นผู้ป่วยใน)
  * ทั้งสองคืน row shape เดียวกัน: an, hn, fullname, regdate, regtime, pttype, pttname
  * การกันซ้ำทำที่ฝั่งเขียน MedAlert_DB (ON DUPLICATE KEY / existence check)
  */
@@ -45,8 +46,12 @@ if (!function_exists('accident_source_ipt_rows')) {
 }
 
 if (!function_exists('accident_source_ovst_rows')) {
-  /** UI import: ผู้ป่วยนอก ตาม pttype ที่ผู้ใช้ระบุ */
-  function accident_source_ovst_rows(string $start, string $end, array $pttypes): array {
+  /**
+   * ผู้ป่วยนอก ตาม pttype ที่ระบุ
+   * $newOnly = ข้าม visit ที่มี AN (path ipt ดูแลแล้ว) และ visit ที่ผู้ป่วยคนเดิม
+   *            มี visit สิทธิกลุ่มเดียวกันมาก่อนภายใน 30 วัน (นัดมาซ้ำ)
+   */
+  function accident_source_ovst_rows(string $start, string $end, array $pttypes, bool $newOnly = false): array {
     $pttypes = array_values(array_filter($pttypes, fn($x) => $x !== ''));
     if (!$pttypes) return [];
     $db     = hosxp_db();
@@ -55,12 +60,18 @@ if (!function_exists('accident_source_ovst_rows')) {
     // ── dialect: ดึงวันที่/เวลา จาก vstdate ──
     if ($driver === 'pgsql') {
       $dateExpr = "ov.vstdate::date";
-      $timeExpr = "to_char(ov.vstdate::timestamp,'HH24:MI')";
+      $timeExpr = "to_char(ov.vsttime,'HH24:MI')";
+      $since30  = "ov.vstdate - 30";
     } else {
       $dateExpr = "DATE(ov.vstdate)";
-      $timeExpr = "SUBSTRING(TIME(ov.vstdate),1,5)";
+      $timeExpr = "SUBSTRING(ov.vsttime,1,5)";
+      $since30  = "DATE_SUB(ov.vstdate, INTERVAL 30 DAY)";
     }
     $place = implode(',', array_fill(0, count($pttypes), '?'));
+    $newFilter = $newOnly ? "AND (ov.an IS NULL OR ov.an = '')
+            AND NOT EXISTS (SELECT 1 FROM ovst p
+                            WHERE p.hn = ov.hn AND p.pttype IN ($place) AND p.vstdate >= {$since30}
+                              AND (p.vstdate < ov.vstdate OR (p.vstdate = ov.vstdate AND p.vn < ov.vn)))" : '';
 
     $sql = "SELECT
               ov.vn                                                      AS an,
@@ -76,9 +87,10 @@ if (!function_exists('accident_source_ovst_rows')) {
             WHERE  {$dateExpr} BETWEEN ? AND ?
             AND    ov.pttype IN ($place)
             AND    ov.hn IS NOT NULL AND ov.hn <> ''
+            {$newFilter}
             ORDER  BY ov.vstdate DESC";
     $st = $db->prepare($sql);
-    $st->execute(array_merge([$start, $end], $pttypes));
+    $st->execute(array_merge([$start, $end], $pttypes, $newOnly ? $pttypes : []));
     return $st->fetchAll(PDO::FETCH_ASSOC);
   }
 }

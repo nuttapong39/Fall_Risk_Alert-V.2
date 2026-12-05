@@ -1,7 +1,7 @@
 <?php
 /**
  * accident_worker.php — Automation for Accident alerts (สิทธิ์ พ.ร.บ./ประกันสังคมต่างจังหวัด)
- * STEP 1: Ingest → accident_queue  (pttype 33/35/36/39 จาก ipt)
+ * STEP 1: Ingest → accident_queue  (pttype 33/35/36/39 จาก ipt + ovst ผู้ป่วยนอกนับจากวันเปิดใช้)
  * STEP 2: ส่ง Flex message ไป MOPH Alert + อัปเดตสถานะคิว (มีคูลดาวน์/จำกัดครั้ง)
  *
  * ใช้ Flow เดียวกับ fracture.php — รันได้จาก run_accident.bat / Task Scheduler / browser
@@ -168,11 +168,29 @@ runlog("START range=$start~$end dryRun=" . ($dryRun ? '1' : '0'));
 
 /* ==============================
  *  STEP 1: Ingest เข้าคิว
- *  เกณฑ์: ipt.regdate ในช่วงวัน + pttype IN (33, 35, 36, 39)
+ *  เกณฑ์: ipt.regdate / ovst.vstdate ในช่วงวัน + pttype ตาม module_filter (default 33, 35, 36, 39)
+ *  OPD แจ้งเฉพาะ visit แรกในรอบ 30 วัน (นัดมาซ้ำไม่แจ้ง)
+ *  OPD ไม่ดึง visit ก่อนวันเปิดใช้ (secrets/accident_opd_since.json) กันข้อความย้อนหลังเข้ากลุ่ม
  *  ข้ามรายการที่มีอยู่ใน accident_queue แล้ว (LEFT JOIN NULL)
  * ============================== */
 require_once __DIR__ . '/sources/accident_source.php';
 $newRows = accident_source_ipt_rows($start, $end);
+
+// วันเปิดใช้การดึง OPD: บันทึกครั้งแรกที่ worker รันจริง — ถ้าเขียนไฟล์ไม่ได้จะใช้วันนี้ (ไม่ย้อนหลัง)
+$opdSinceFile = __DIR__ . '/secrets/accident_opd_since.json';
+$opdSince = is_file($opdSinceFile) ? (json_decode((string)file_get_contents($opdSinceFile), true)['since'] ?? '') : '';
+$opdSince = normalize_date_ymd($opdSince, '');
+if ($opdSince === '') {
+  $opdSince = $today;
+  if (!$dryRun && @file_put_contents($opdSinceFile, json_encode(['since' => $opdSince])) === false) {
+    runlog("WARN: write accident_opd_since.json failed — OPD uses today only");
+  }
+}
+$opdFrom = max($start, $opdSince);
+if ($opdFrom <= $end) {
+  $opdTypes = function_exists('module_filter') ? (module_filter('accident')['pttypes'] ?? []) : ['33','35','36','39'];
+  $newRows  = array_merge($newRows, accident_source_ovst_rows($opdFrom, $end, $opdTypes, true));
+}
 logln("Ingest: found " . count($newRows) . " new rows.");
 runlog("Ingest: " . count($newRows) . " new rows");
 
