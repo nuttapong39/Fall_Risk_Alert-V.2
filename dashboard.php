@@ -260,7 +260,7 @@ new Chart(document.getElementById('detailChart'), {
 
 <div class="page-header">
   <div>
-    <h1><span class="msi me-2" style="color:var(--blue)">dashboard</span>Dashboard ศูนย์รวมทุกระบบ</h1>
+    <h1 class="q-h1"><span class="q-tile"><?= ic('bar-chart-3', 22) ?></span>Dashboard ศูนย์รวมทุกระบบ</h1>
     <div style="font-size:.82rem;color:var(--muted)">ภาพรวมการแจ้งเตือนทุก module · <?= htmlspecialchars($range['label']) ?></div>
   </div>
   <div class="dash-toolbar">

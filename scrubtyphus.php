@@ -8,6 +8,11 @@
  */
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/partials/queue_page.php';
+queue_preview($dbcon, 'scrub_queue', function ($r) {
+  require_once __DIR__ . '/flex_disease.php';
+  return buildDiseasePayload(['disease' => $r['icd10_name'] ?? '-', 'icd10' => $r['pdx'] ?? '-', 'result' => $r['lab_order_result'] ?? '-'] + $r, 'scrub');
+});
 require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/partials/filter_modal.php';   // ปุ่ม+modal แก้เงื่อนไขดึงข้อมูล
 date_default_timezone_set('Asia/Bangkok');
@@ -46,15 +51,6 @@ try {
   $queryError = $e->getMessage();
 }
 
-/* ── KPI ─────────────────────────────────────────────────────── */
-$today = date('Y-m-d');
-$kpi   = ['total' => 0, 'pending' => 0, 'sent' => 0, 'today' => 0];
-foreach ($rows as $r) {
-  $kpi['total']++;
-  if ((int)$r['status'] === 1) $kpi['sent']++;
-  else                         $kpi['pending']++;
-  if (substr((string)($r['vstdate'] ?? ''), 0, 10) === $today) $kpi['today']++;
-}
 
 /* ── Flash message ───────────────────────────────────────────── */
 $flash = '';
@@ -92,337 +88,30 @@ if (!function_exists('to_utf8')) {
 /* ── Page setup ──────────────────────────────────────────────── */
 $PAGE_TITLE = 'คิวแจ้งเตือน สครับไทฟัส';
 $PAGE_KEY   = 'scrub';
-$EXTRA_HEAD = '
-<link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
-<link href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap5.min.css" rel="stylesheet">
-<link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
-<style>
-  /* ── Layout ── */
-  .filter-card { padding:1rem 1.15rem; margin-bottom:1rem }
-  .filter-card label { font-size:.82rem; color:#64748b; margin-bottom:.25rem }
-  .table thead th { white-space:nowrap; font-size:.82rem; color:#475569;
-                    background:#f8fafc; border-bottom:1px solid #e2e8f0 }
-  .table td { font-size:.88rem; vertical-align:middle }
-  .table td.small-text { font-size:.8rem; color:#6b7280 }
-  .dt-buttons .btn { border-radius:.5rem }
+$EXTRA_HEAD = queue_head('#15803d');
 
-  /* ── Floating action bar ── */
-  #scrBar{position:fixed;left:50%;transform:translateX(-50%) translateY(120%);bottom:18px;z-index:1050;
-    display:flex;align-items:center;gap:10px;background:#0f172a;color:#fff;padding:10px 16px;
-    border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .22s}
-  #scrBar.show{transform:translateX(-50%) translateY(0)}
-  #scrBar .btn{border-radius:999px;font-size:.82rem}
-  .form-check-input:focus { box-shadow:0 0 0 .2rem rgba(21,128,61,.3) }
-
-  /* ── Send button (per row) — amber dengue theme ── */
-  .btn-send-row {
-    background:linear-gradient(135deg,#22C55E,#15803D);
-    border:none; color:#fff; border-radius:8px;
-    font-size:.8rem; padding:.28rem .7rem;
-    display:inline-flex; align-items:center; gap:.3rem;
-    transition:opacity .15s,transform .1s; white-space:nowrap;
-    cursor:pointer;
-  }
-  .btn-send-row:hover   { opacity:.88; color:#fff }
-  .btn-send-row:active  { transform:scale(.97) }
-  .btn-send-row:disabled {
-    background:#d1fae5; color:#065f46;
-    border:1px solid #a7f3d0; cursor:not-allowed; opacity:1;
-  }
-
-  /* ── Sync modal result ── */
-  #dqSyncResult { display:none; border-radius:8px; padding:10px 14px;
-                  font-size:.85rem; font-weight:500; margin-top:10px }
-  #dqSyncResult.ok  { background:#dcfce7; color:#166534 }
-  #dqSyncResult.err { background:#fee2e2; color:#991b1b }
-
-  /* ── Query error ── */
-  .setup-alert {
-    background:linear-gradient(135deg,#15803D,#166534);
-    color:#fff; border-radius:14px; padding:20px 24px;
-    display:flex; align-items:flex-start; gap:16px;
-  }
-  .setup-alert-icon { font-size:2rem; flex-shrink:0 }
-  .setup-alert h5   { font-size:1rem; font-weight:700; margin:0 0 4px }
-  .setup-alert p    { font-size:.83rem; margin:0; opacity:.9 }
-  .setup-alert code { background:rgba(0,0,0,.25); padding:2px 6px; border-radius:4px }
-
-  /* ── Result badge ── */
-  .result-positive { color:#166534; font-weight:700 }
-  .icd-code { font-family:monospace; font-size:.82rem; color:#14532d;
-              background:#f0fdf4; border:1px solid #bbf7d0;
-              padding:.1rem .4rem; border-radius:.4rem }
-</style>
-';
+$Q = [
+  'self' => 'scrubtyphus.php', 'title' => $PAGE_TITLE, 'icon' => 'bug', 'filterKey' => 'scrub',
+  'action' => 'scrub_queue_action.php', 'token' => SCRUB_Q_UI_TOKEN, 'actions' => ['send_now', 'requeue', 'clear_error'],
+  'start' => $start, 'end' => $end, 'flash' => $flash,
+  'sync' => '#dqSyncModal',
+  'error' => $queryError ?? null,
+  'note' => 'Lab code ' . (module_filter('scrub')['lab_code'] ?? '-') . ' · ICD-10 A75',
+  'search' => 'ค้นหา HN / ชื่อ / ผลตรวจ', 'dateLabel' => 'วันรับบริการ',
+  'fields' => ['VN', 'อายุ', 'เพศ', 'แพทย์', 'ICD-10', 'ชื่อโรค', 'ผลตรวจ'],
+  /* เพดาน 3 ต้องตรงกับตัวส่งอัตโนมัติของโมดูลนี้ (0 = ไม่จำกัด) */
+  'items' => queue_items($rows, 3, fn($r) => [
+    'date' => $r['vstdate'],
+    'meta' => 'HN ' . $r['hn'] . ' · ' . ($r['lab_order_result'] ?: '-'),
+    'sub'  => 'HN ' . $r['hn'] . ' · ' . ($r['sex'] ?: '-') . ' อายุ ' . ($r['age'] ?: '-') . ' ปี',
+    'values' => [$r['vn'] ?? '', $r['age'] ?? '', $r['sex'] ?? '', $r['doctor'] ?? '', $r['pdx'] ?? '', $r['icd10_name'] ?? '', $r['lab_order_result'] ?? ''],
+  ]),
+];
 
 require_once __DIR__ . '/partials/header.php';
+queue_body($Q);
 ?>
 
-<?php if ($flash):
-  [$ft, $fm] = explode(':', $flash, 2) + ['info', ''];
-  $ftMap  = ['success'=>'alert-success','info'=>'alert-info','warning'=>'alert-warning','danger'=>'alert-danger'];
-  $ftIcon = ['success'=>'check_circle','info'=>'info','warning'=>'warning','danger'=>'error'];
-?>
-<div class="alert <?= $ftMap[$ft] ?? 'alert-info' ?> d-flex align-items-center gap-2 mb-3"
-     style="border-radius:10px; font-size:.9rem">
-  <span class="msi"><?= $ftIcon[$ft] ?? 'info' ?></span> <?= $fm ?>
-</div>
-<?php endif; ?>
-
-<!-- ── Page header ───────────────────────────────────────────── -->
-<div class="page-header">
-  <h1>
-    <span class="msi me-2" style="color:#15803D">pest_control</span>
-    <?= htmlspecialchars($PAGE_TITLE) ?>
-  </h1>
-  <div class="d-flex gap-2 flex-wrap">
-    <?= filter_edit_button('scrub') ?>
-    <button type="button" class="btn btn-sm"
-            style="background:linear-gradient(135deg,#22C55E,#15803D);color:#fff;border:none;border-radius:8px"
-            data-bs-toggle="modal" data-bs-target="#dqSyncModal">
-      <span class="msi me-1">sync</span> Sync จาก HOSxP
-    </button>
-    <span class="badge rounded-pill align-self-center"
-          style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:.78rem;padding:.35rem .75rem">
-      <span class="msi me-1" style="font-size:.9em">science</span>
-      Lab code: <?= htmlspecialchars(module_filter('scrub')['lab_code'] ?? '291') ?>
-    </span>
-    <span class="badge rounded-pill align-self-center"
-          style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:.78rem;padding:.35rem .75rem">
-      ICD-10: A75
-    </span>
-    <a href="scrubtyphus.php" class="btn btn-outline-secondary btn-sm">
-      <span class="msi me-1">refresh</span> รีเซ็ต
-    </a>
-  </div>
-</div>
-<?= filter_flash_html() ?>
-
-<?php if ($queryError): ?>
-<div class="setup-alert mb-4">
-  <div class="setup-alert-icon"><span class="msi">error_outline</span></div>
-  <div>
-    <h5>ไม่สามารถดึงข้อมูลจากคิว</h5>
-    <p>ตรวจสอบว่าสร้างตาราง <code>scrub_queue</code> แล้วหรือไม่</p>
-    <p class="mt-1">รัน SQL ได้จากไฟล์ <code>scrub_queue.sql</code>
-       หรือใน <a href="db_config_admin.php" class="text-white fw-bold">ตั้งค่าฐานข้อมูล</a></p>
-    <p class="mt-2"><code><?= htmlspecialchars($queryError) ?></code></p>
-  </div>
-</div>
-<?php else: ?>
-
-<!-- ── KPI Summary ────────────────────────────────────────────── -->
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon" style="background:linear-gradient(135deg,#22C55E,#15803D)"><span class="msi">pest_control</span></div>
-      <div>
-        <p class="kpi-label">ทั้งหมด</p>
-        <p class="kpi-value" style="color:#15803D"><?= number_format($kpi['total']) ?></p>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon" style="background:linear-gradient(135deg,#22C55E,#15803D)">
-        <span class="msi">schedule</span>
-      </div>
-      <div>
-        <p class="kpi-label">ค้างส่ง</p>
-        <p class="kpi-value text-warning"><?= number_format($kpi['pending']) ?></p>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-green"><span class="msi">check_circle</span></div>
-      <div>
-        <p class="kpi-label">ส่งสำเร็จ</p>
-        <p class="kpi-value text-success"><?= number_format($kpi['sent']) ?></p>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-blue"><span class="msi">today</span></div>
-      <div>
-        <p class="kpi-label">วันนี้</p>
-        <p class="kpi-value text-primary"><?= number_format($kpi['today']) ?></p>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ── Filter ─────────────────────────────────────────────────── -->
-<div class="card filter-card">
-  <form class="row g-2 align-items-end" method="get">
-    <div class="col-sm-6 col-md-3">
-      <label for="f-start">ตั้งแต่วันที่</label>
-      <input type="date" id="f-start" class="form-control form-control-sm" name="start"
-             value="<?= htmlspecialchars($start) ?>">
-    </div>
-    <div class="col-sm-6 col-md-3">
-      <label for="f-end">ถึงวันที่</label>
-      <input type="date" id="f-end" class="form-control form-control-sm" name="end"
-             value="<?= htmlspecialchars($end) ?>">
-    </div>
-    <div class="col-sm-6 col-md-2">
-      <label for="f-status">สถานะ</label>
-      <select id="f-status" class="form-select form-select-sm" name="status">
-        <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>ทั้งหมด</option>
-        <option value="0"   <?= $status === '0'   ? 'selected' : '' ?>>ค้างส่ง</option>
-        <option value="1"   <?= $status === '1'   ? 'selected' : '' ?>>ส่งแล้ว</option>
-      </select>
-    </div>
-    <div class="col-sm-6 col-md-4 d-flex gap-2 align-items-end">
-      <button class="btn btn-sm flex-grow-1"
-              style="background:linear-gradient(135deg,#22C55E,#15803D);color:#fff;border:none;border-radius:8px">
-        <span class="msi me-1">search</span> ค้นหา
-      </button>
-      <a class="btn btn-sm btn-outline-secondary" href="scrubtyphus.php" title="รีเซ็ตตัวกรอง">
-        <span class="msi">undo</span>
-      </a>
-      <small class="text-muted align-self-center ms-1">
-        <?= number_format(count($rows)) ?> รายการ
-      </small>
-    </div>
-  </form>
-</div>
-
-<!-- ── Table + Bulk Actions ───────────────────────────────────── -->
-<form method="post" action="scrub_queue_action.php" id="scrForm">
-  <input type="hidden" name="token" value="<?= htmlspecialchars(SCRUB_Q_UI_TOKEN) ?>">
-  <input type="hidden" name="action" id="scrAction" value="">
-
-  <div class="card p-3 mb-3">
-    <div class="table-responsive">
-      <table id="tblDengueQ" class="table table-hover align-middle nowrap" style="width:100%">
-        <thead>
-          <tr>
-            <th style="width:30px">
-              <input type="checkbox" class="form-check-input" id="scrAll" aria-label="เลือกทั้งหมด">
-            </th>
-            <th>ID</th>
-            <th>สถานะ</th>
-            <th>VN</th>
-            <th>HN</th>
-            <th>ชื่อ-สกุล</th>
-            <th>อายุ</th>
-            <th>เพศ</th>
-            <th>วันรับบริการ</th>
-            <th>แพทย์</th>
-            <th>ICD-10</th>
-            <th>ผลตรวจ</th>
-            <th>Attempt</th>
-            <th>Last Attempt</th>
-            <th>Error</th>
-            <th>Created</th>
-            <th>Sent At</th>
-            <th>แจ้งเตือน</th>
-          </tr>
-        </thead>
-        <tbody>
-        <?php foreach ($rows as $r):
-          $r      = array_map(fn($v) => is_string($v) ? to_utf8($v) : $v, $r);
-          $isDone = (int)$r['status'] === 1;
-          $hasErr = !empty($r['last_error']);
-          if ($hasErr && !$isDone) {
-            $badge = '<span class="status-badge status-fail"><span class="msi">close</span> ล้มเหลว</span>';
-          } elseif ($isDone) {
-            $badge = '<span class="status-badge status-ok"><span class="msi">check</span> ส่งแล้ว</span>';
-          } else {
-            $badge = '<span class="status-badge status-pending"><span class="msi">schedule</span> ค้างส่ง</span>';
-          }
-          $isToday = (substr((string)($r['vstdate'] ?? ''), 0, 10) === $today);
-          $sex     = $r['sex'] ?? '';
-        ?>
-          <tr>
-            <td><input type="checkbox" class="form-check-input scrchk" name="ids[]" value="<?= $r['id'] ?>"></td>
-            <td class="text-center"><small class="text-muted"><?= $r['id'] ?></small></td>
-            <td><?= $badge ?></td>
-            <td><code style="font-size:.78rem;color:#374151"><?= htmlspecialchars($r['vn'] ?? '') ?></code></td>
-            <td><strong><?= htmlspecialchars($r['hn'] ?? '') ?></strong></td>
-            <td><?= htmlspecialchars($r['fullname'] ?? '') ?></td>
-            <td class="text-center"><?= $r['age'] ? $r['age'] . ' ปี' : '-' ?></td>
-            <td class="text-center">
-              <?php if ($sex): ?>
-                <span class="badge rounded-pill"
-                      style="background:<?= $sex === 'ชาย' ? '#dbeafe' : '#fce7f3' ?>;
-                             color:<?= $sex === 'ชาย' ? '#1e40af' : '#9d174d' ?>;
-                             font-size:.76rem">
-                  <?= htmlspecialchars($sex) ?>
-                </span>
-              <?php else: echo '-'; endif; ?>
-            </td>
-            <td>
-              <span style="font-size:.85rem;<?= $isToday ? 'color:#dc2626;font-weight:600' : '' ?>">
-                <?= htmlspecialchars($r['vstdate'] ?? '') ?>
-              </span>
-              <?php if ($isToday): ?>
-                <span class="badge rounded-pill ms-1"
-                      style="background:#fef2f2;color:#dc2626;font-size:.7rem">วันนี้</span>
-              <?php endif; ?>
-            </td>
-            <td style="font-size:.85rem"><?= htmlspecialchars($r['doctor'] ?? '') ?: '-' ?></td>
-            <td>
-              <?php if ($r['pdx']): ?>
-                <span class="icd-code"><?= htmlspecialchars($r['pdx']) ?></span>
-              <?php endif; ?>
-              <?php if ($r['icd10_name']): ?>
-                <div style="font-size:.78rem;color:#6b7280;margin-top:.15rem;max-width:120px;white-space:normal">
-                  <?= htmlspecialchars($r['icd10_name']) ?>
-                </div>
-              <?php endif; ?>
-            </td>
-            <td class="text-center">
-              <span class="badge rounded-pill"
-                    style="background:#f0fdf4;color:#166534;font-size:.8rem;padding:.22rem .6rem;font-weight:600">
-                <?= htmlspecialchars($r['lab_order_result'] ?? '') ?: '-' ?>
-              </span>
-            </td>
-            <td class="text-center"><?= (int)$r['attempt'] ?></td>
-            <td class="small-text"><?= htmlspecialchars(substr((string)($r['last_attempt_at'] ?? ''), 0, 16)) ?></td>
-            <td class="small-text text-danger" style="max-width:140px;white-space:normal">
-              <?= htmlspecialchars($r['last_error'] ?? '') ?>
-            </td>
-            <td class="small-text"><?= htmlspecialchars(substr((string)($r['created_at'] ?? ''), 0, 16)) ?></td>
-            <td class="small-text"><?= htmlspecialchars(substr((string)($r['sent_at'] ?? ''), 0, 16)) ?></td>
-            <td>
-              <?php if ($isDone): ?>
-                <button type="button" class="btn-send-row" disabled>
-                  <span class="msi">check_circle</span> ส่งแล้ว
-                </button>
-              <?php else: ?>
-                <button type="button" class="btn-send-row"
-                        data-id="<?= (int)$r['id'] ?>"
-                        data-hn="<?= htmlspecialchars($r['hn'] ?? '') ?>"
-                        data-name="<?= htmlspecialchars($r['fullname'] ?? '') ?>">
-                  <span class="msi">send</span> ส่งแจ้งเตือน
-                </button>
-              <?php endif; ?>
-            </td>
-          </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-</form>
-
-<div id="scrBar">
-  <span class="msi" style="color:#fbbf24">checklist</span>
-  <span id="scrCount">0 รายการที่เลือก</span>
-  <button type="button" class="btn btn-sm" style="background:linear-gradient(135deg,#22C55E,#15803D);color:#fff;border:none"
-          data-act="send_now" data-label="ส่งแจ้งเตือนทันที"><span class="msi">send</span> ส่งทันที</button>
-  <button type="button" class="btn btn-warning btn-sm" data-act="requeue"     data-label="Requeue"><span class="msi">refresh</span> Requeue</button>
-  <button type="button" class="btn btn-outline-secondary btn-sm" data-act="clear_error" data-label="ล้าง error"><span class="msi">backspace</span> ล้าง error</button>
-  <button type="button" class="btn btn-outline-light btn-sm" id="scrCancel"><span class="msi">close</span></button>
-</div>
-
-<?php endif; ?>
-
-<!-- ═══ Sync from HOSxP Modal ══════════════════════════════════ -->
 <div class="modal fade" id="dqSyncModal" tabindex="-1" aria-labelledby="dqSyncModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border-radius:14px; overflow:hidden">
@@ -476,147 +165,8 @@ require_once __DIR__ . '/partials/header.php';
 <?php render_filter_modal('scrub'); ?>
 
 <?php
-$EXTRA_FOOTER = '
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
-<script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
-<script src="https://cdn.datatables.net/responsive/2.5.0/js/responsive.bootstrap5.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+$EXTRA_FOOTER = queue_footer($Q) . '
 <script>
-$(function(){
-  /* ── DataTable ── */
-  const table = $("#tblDengueQ").DataTable({
-    responsive: true,
-    autoWidth:  false,
-    pageLength: 25,
-    order: [[8, "desc"]],
-    dom: "<\"row mb-2\"<\"col-sm-4\"l><\"col-sm-4 text-center\"B><\"col-sm-4\"f>>tip",
-    buttons: [
-      { extend:"excel", text:"<span class=\"msi me-1\">table_view<\/span> Excel",
-        className:"btn btn-sm btn-outline-success",
-        title:"scrub_queue_" + new Date().toLocaleDateString("th-TH") },
-      { extend:"print", text:"<span class=\"msi me-1\">print<\/span> พิมพ์",
-        className:"btn btn-sm btn-outline-secondary" },
-      { extend:"colvis", text:"<span class=\"msi\">view_column<\/span> คอลัมน์",
-        className:"btn btn-sm btn-outline-secondary", columns:":not(:first-child)" }
-    ],
-    language: {
-      search:"ค้นหา:", lengthMenu:"แสดง _MENU_ รายการ",
-      info:"แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-      infoEmpty:"ไม่มีรายการ", zeroRecords:"ไม่พบรายการที่ตรงกับคำค้น",
-      paginate:{first:"หน้าแรก",last:"หน้าสุดท้าย",next:"ถัดไป",previous:"ก่อนหน้า"}
-    },
-    columnDefs:[{ targets:[0,1,2,6,7,12], className:"text-nowrap text-center" }]
-  });
-
-  /* ── Checkbox all ── */
-  const $scrAll = $("#scrAll");
-  $scrAll.on("change", function(){
-    $("#tblDengueQ tbody .scrchk").prop("checked", this.checked);
-    updateCount();
-  });
-  $(document).on("change", ".scrchk", updateCount);
-  table.on("draw", function(){ $scrAll.prop("checked", false); updateCount(); });
-  function updateCount(){
-    const n = $("#tblDengueQ tbody .scrchk:checked").length;
-    $("#scrCount").text(n + " รายการที่เลือก");
-    $("#scrBar").toggleClass("show", n > 0);
-  }
-
-  $("#scrCancel").on("click", function(){
-    $(".scrchk, #scrAll").prop("checked", false);
-    updateCount();
-  });
-
-  /* ── Bulk actions ── ตรวจจาก scrub_queue_action.php:
-     requeue = status=0,attempt=0,last_error=NULL,last_attempt_at=NULL */
-  const scrDescs = {
-    send_now:    "ส่งแจ้งเตือนทันที (bypass cooldown)",
-    requeue:     "รีเซ็ต attempt=0 status=0",
-    clear_error: "ล้างข้อความ Error",
-  };
-  $("#scrBar [data-act]").on("click", function(){
-    const action = $(this).data("act");
-    const label  = $(this).data("label");
-    const n      = $("#tblDengueQ tbody .scrchk:checked").length;
-    if (n === 0) return;
-    Swal.fire({
-      icon:"question", title:label,
-      html: scrDescs[action] + " สำหรับ " + n + " รายการที่เลือก (เฉพาะแถวในหน้าปัจจุบัน)",
-      showCancelButton:true, confirmButtonText:"ยืนยัน",
-      cancelButtonText:"ยกเลิก", reverseButtons:true, focusCancel:true,
-      confirmButtonColor:"#15803D"
-    }).then(r => {
-      if (!r.isConfirmed) return;
-      document.getElementById("scrAction").value = action;
-      document.getElementById("scrForm").submit();
-    });
-  });
-
-  /* ── Send single row ── */
-  document.addEventListener("click", function(e){
-    const btn = e.target.closest(".btn-send-row[data-id]");
-    if (!btn || btn.disabled) return;
-    const id   = btn.dataset.id;
-    const hn   = btn.dataset.hn;
-    const name = btn.dataset.name;
-
-    Swal.fire({
-      title:"ส่งแจ้งเตือนสครับไทฟัส?",
-      html:`<div class="text-start" style="font-size:.9rem">
-              <div><strong>ID:</strong> ${id}</div>
-              <div><strong>HN:</strong> ${hn}</div>
-              <div><strong>ชื่อ:</strong> ${name}</div>
-            </div>`,
-      icon:"question", showCancelButton:true,
-      confirmButtonText:"<span class=\"msi me-1\">send<\/span> ส่งเลย",
-      cancelButtonText:"ยกเลิก",
-      confirmButtonColor:"#15803D", reverseButtons:true, focusCancel:true,
-    }).then(r => {
-      if (!r.isConfirmed) return;
-      btn.disabled = true;
-      btn.innerHTML = "<span class=\"msi msi-spin\">progress_activity<\/span> กำลังส่ง…";
-      btn.style.background = "#cbd5e1";
-
-      fetch("scrub_queue_action.php", {
-        method:"POST",
-        headers:{"Content-Type":"application/x-www-form-urlencoded"},
-        body: new URLSearchParams({ action:"send_queue_item", id })
-      })
-      .then(res => res.json())
-      .then(json => {
-        if (json.ok) {
-          btn.innerHTML = "<span class=\"msi\">check_circle<\/span> ส่งแล้ว";
-          btn.style.background = "#d1fae5"; btn.style.color = "#065f46";
-          Swal.fire({ toast:true, position:"top-end", icon:"success", timer:3000,
-            showConfirmButton:false, timerProgressBar:true,
-            title:"ส่งสำเร็จ", text:"Ref: " + (json.ref ?? "-") });
-        } else {
-          btn.disabled = false;
-          btn.innerHTML = "<span class=\"msi\">send<\/span> ส่งแจ้งเตือน";
-          btn.style.background = "";
-          Swal.fire({ icon:"error", title:"ส่งไม่สำเร็จ",
-            text:json.msg ?? "เกิดข้อผิดพลาด", confirmButtonColor:"#15803D" });
-        }
-      })
-      .catch(err => {
-        btn.disabled = false;
-        btn.innerHTML = "<span class=\"msi\">send<\/span> ส่งแจ้งเตือน";
-        btn.style.background = "";
-        Swal.fire({ icon:"error", title:"Network error",
-          text:err.message, confirmButtonColor:"#15803D" });
-      });
-    });
-  });
-});
-
-/* ── Sync from HOSxP ── */
 function doDqSync() {
   const btn     = document.getElementById("dqSyncBtn");
   const icon    = document.getElementById("dqSyncIcon");
@@ -662,7 +212,5 @@ function doDqSync() {
       result.innerHTML     = "<span class=\"msi me-1\">error<\/span>เกิดข้อผิดพลาด: " + err;
     });
 }
-</script>
-';
+</script>';
 require_once __DIR__ . '/partials/footer.php';
-?>

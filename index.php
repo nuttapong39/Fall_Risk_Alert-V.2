@@ -13,23 +13,11 @@ $displayName = $_SESSION['full_name']
     ?? ($_SESSION['user']['full_name'] ?? ($_SESSION['username'] ?? 'ผู้ใช้งาน'));
 $position    = $_SESSION['position'] ?? ($_SESSION['user']['position'] ?? 'เจ้าหน้าที่ระบบ');
 
-/* ---- Quick KPI from fracture_queue ---- */
-$kpiTotal = $kpiPending = $kpiSent = $kpiToday = 0;
-try {
-    $today = date('Y-m-d');
-    $r = $dbcon->query("SELECT
-        COUNT(*) total,
-        SUM(status=0) pending,
-        SUM(status=1) sent,
-        SUM(DATE(created_at)='$today') today
-        FROM fracture_queue")->fetch();
-    if ($r) {
-        $kpiTotal   = (int)$r['total'];
-        $kpiPending = (int)$r['pending'];
-        $kpiSent    = (int)$r['sent'];
-        $kpiToday   = (int)$r['today'];
-    }
-} catch (Exception $e) { /* ไม่มีตาราง ไม่เป็นไร */ }
+/* ---- งานค้างต่อโมดูล (30 วันล่าสุด — ตัวนับเดียวกับเมนูข้าง) ---- */
+require_once __DIR__ . '/partials/nav_counts.php';
+$moduleCounts = nav_queue_counts($dbcon ?? null);
+$sumPending   = array_sum(array_column($moduleCounts, 'n'));
+$sumFailed    = array_sum(array_column($moduleCounts, 'failed'));
 
 /* ---- Recent pending (fracture) ---- */
 $recentPending = [];
@@ -58,61 +46,10 @@ $PAGE_KEY   = 'home';
 
 $EXTRA_HEAD = '
 <style>
-/* ===== Welcome Banner ===== */
-.welcome-banner {
-  background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 40%, #059669 100%);
-  border-radius: 16px;
-  padding: 28px 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  color: #fff;
-  margin-bottom: 28px;
-  flex-wrap: wrap;
-  box-shadow: 0 8px 32px rgba(29,78,216,.25);
-  position: relative;
-  overflow: hidden;
-}
-.welcome-banner::before {
-  content: "";
-  position: absolute; top: -40px; right: -40px;
-  width: 220px; height: 220px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.08);
-  pointer-events: none;
-}
-.welcome-banner::after {
-  content: "";
-  position: absolute; bottom: -50px; right: 20%;
-  width: 160px; height: 160px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.06);
-  pointer-events: none;
-}
-.wb-left { display: flex; align-items: center; gap: 18px; }
-.wb-avatar {
-  width: 64px; height: 64px;
-  border-radius: 50%;
-  background: rgba(255,255,255,.2);
-  border: 3px solid rgba(255,255,255,.4);
-  display: grid; place-items: center;
-  font-size: 1.75rem; font-weight: 700; color: #fff;
-  flex-shrink: 0;
-}
-.wb-greeting { font-size: .85rem; opacity: .9; }
-.wb-name { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
-.wb-pos {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(255,255,255,.15);
-  border: 1px solid rgba(255,255,255,.2);
-  border-radius: 999px;
-  padding: 3px 12px; font-size: .8rem;
-  margin-top: 6px;
-}
-.wb-right { text-align: right; }
-.wb-date-label { font-size: .75rem; opacity: .8; }
-.wb-date { font-size: 1.05rem; font-weight: 600; }
+.home-sum { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:22px }
+.home-sum .card { padding:12px 18px; min-width:190px; flex-direction:row; align-items:center; gap:12px }
+.home-sum b { font-size:1.5rem; line-height:1.1; display:block }
+.home-sum small { color:var(--muted) }
 
 /* ===== Section heading ===== */
 .section-head {
@@ -128,41 +65,37 @@ $EXTRA_HEAD = '
   background: var(--border);
 }
 
-/* ===== Quick Shortcut Cards ===== */
-.shortcut-card {
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 22px 18px;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
-  text-decoration: none; color: var(--text);
-  box-shadow: var(--card-shadow);
-  transition: box-shadow .2s, transform .2s, border-color .2s;
-  height: 100%;
-}
-.shortcut-card:hover {
-  box-shadow: var(--card-shadow-hover);
-  transform: translateY(-2px);
-  border-color: var(--blue-100);
-  color: var(--text);
-}
-.shortcut-card:active { transform: translateY(0); }
-.sc-icon {
-  width: 56px; height: 56px;
-  border-radius: 14px;
-  display: grid; place-items: center;
-  font-size: 1.4rem;
-  color: #64748b;               /* default slate (rgb 100,116,139) — เหมือน sidebar, override ได้ที่ settings.php */
-  background: var(--nav-ic-bg);
-  flex-shrink: 0;
-}
-.sc-title { font-weight: 700; font-size: .97rem; line-height: 1.3; }
-.sc-desc  { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+/* ===== การ์ดโมดูล ===== */
+.shortcut-card { display:flex; align-items:center; gap:12px; padding:14px; height:100%; text-decoration:none; color:var(--text);
+  background:var(--card-bg); border:1px solid var(--card-border); border-radius:12px; box-shadow:var(--card-shadow);
+  position:relative; transition:transform .15s ease, box-shadow .15s ease, border-color .15s }
+/* ชี้เมาส์แล้วการ์ดนูนขึ้น ขอบใช้สีประจำโมดูล (แบบเดียวกับเมนูข้าง) */
+.shortcut-card:hover { z-index:1; transform:translateY(-4px) scale(1.035); color:var(--text); border-color:var(--nav-accent, var(--blue));
+  box-shadow:0 0 0 1px var(--nav-accent, var(--blue)), 0 12px 22px -6px rgba(15,23,42,.28), 0 3px 6px rgba(15,23,42,.12) }
+html[data-theme="dark"] .shortcut-card:hover { box-shadow:0 0 0 1px var(--nav-accent, var(--blue)), 0 12px 22px -6px rgba(0,0,0,.7) }
+@media (prefers-reduced-motion: reduce) { .shortcut-card, .shortcut-card:hover { transition:none; transform:none } }
+.sc-title { font-weight:700; font-size:.95rem; line-height:1.3 }
+.sc-desc  { font-size:.78rem; color:var(--muted); margin-top:2px }
+.sc-desc .fail { color:#dc2626; font-weight:700 }
+
+/* โมดูลหลัก: พลัดตกหกล้ม — การ์ดใหญ่เต็มแถว เด่นแบบเดียวกับเมนูข้าง */
+.shortcut-card.is-main { gap:18px; padding:22px 24px; border:2px solid var(--nav-accent); border-radius:16px;
+  background:color-mix(in srgb, var(--nav-accent) 14%, var(--card-bg));
+  box-shadow:0 10px 22px -8px color-mix(in srgb, var(--nav-accent) 65%, transparent) }
+.shortcut-card.is-main:hover { transform:translateY(-5px) scale(1.012); background:color-mix(in srgb, var(--nav-accent) 22%, var(--card-bg));
+  box-shadow:0 18px 30px -8px color-mix(in srgb, var(--nav-accent) 70%, transparent) }
+.is-main .q-tile { width:66px; height:66px; border-radius:16px }
+.is-main .sc-title { font-size:1.5rem }
+.is-main .sc-desc { font-size:.95rem; margin-top:4px }
+.sc-tag { display:inline-block; vertical-align:middle; margin-left:10px; font-size:.72rem; font-weight:700; line-height:1.7; padding:0 10px; border-radius:999px; background:#047857; color:#fff }
+.sc-go { margin-left:auto; white-space:nowrap; font-size:.9rem; font-weight:700; padding:8px 18px; border-radius:999px; background:#047857; color:#fff }
+@media (max-width:575.98px) { .sc-go { display:none } }
+@media (prefers-reduced-motion: reduce) { .shortcut-card.is-main:hover { transform:none } }
 
 /* ===== Status section cards ===== */
 .status-card {
-  background: #fff;
-  border: 1px solid var(--border);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: 14px;
   box-shadow: var(--card-shadow);
   overflow: hidden;
@@ -176,7 +109,7 @@ $EXTRA_HEAD = '
 .status-card-body { padding: 0; }
 .status-item {
   display: flex; align-items: flex-start; gap: 12px;
-  padding: 12px 18px; border-bottom: 1px solid #f1f5f9;
+  padding: 12px 18px; border-bottom: 1px solid var(--card-border);
 }
 .status-item:last-child { border-bottom: 0; }
 .status-item-dot {
@@ -199,196 +132,63 @@ $EXTRA_HEAD = '
 require_once __DIR__ . '/partials/header.php';
 ?>
 
-<!-- ===== WELCOME BANNER ===== -->
-<div class="welcome-banner">
-  <div class="wb-left">
-    <div class="wb-avatar"><?= htmlspecialchars(mb_substr($displayName, 0, 1, 'UTF-8')) ?></div>
-    <div>
-      <div class="wb-greeting"><?= $greeting ?></div>
-      <div class="wb-name"><?= htmlspecialchars($displayName) ?></div>
-      <div class="wb-pos">
-        <span class="msi" style="font-size:.7rem">security</span>
-        <?= htmlspecialchars($position ?: 'เจ้าหน้าที่ระบบ') ?>
-      </div>
-    </div>
-  </div>
-  <div class="wb-right">
-    <div class="wb-date-label">วันนี้</div>
-    <div class="wb-date" id="wbDate">—</div>
+<?php
+$thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+$thDays   = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+?>
+<div class="mb-3">
+  <h1 class="q-h1" style="font-size:1.3rem;margin:0"><span class="q-tile"><?= ic('house', 22) ?></span>
+    <?= $greeting ?> <?= htmlspecialchars($displayName) ?></h1>
+  <div style="font-size:.82rem;color:var(--muted);margin-top:4px">
+    วัน<?= $thDays[date('w')] ?>ที่ <?= date('j') ?> <?= $thMonths[date('n') - 1] ?> <?= date('Y') + 543 ?> · <?= htmlspecialchars($position ?: 'เจ้าหน้าที่ระบบ') ?>
   </div>
 </div>
 
-<!-- ===== KPI ROW ===== -->
+<div class="home-sum">
+  <div class="card"><span class="q-tile" style="--q-accent:#b45309"><?= ic('clock', 20) ?></span><div><b><?= number_format($sumPending) ?></b><small>ยังไม่ได้ส่ง (30 วันล่าสุด)</small></div></div>
+  <div class="card"><span class="q-tile" style="--q-accent:#dc2626"><?= ic('circle-x', 20) ?></span><div><b><?= number_format($sumFailed) ?></b><small>ส่งไม่ได้ (30 วันล่าสุด)</small></div></div>
+</div>
+
+<?php
+$moduleCard = function (array $m, bool $main = false) use ($moduleCounts) {
+    [$key, $href, $icon, $label, $accent] = $m;
+    $c = $moduleCounts[$key] ?? null; ?>
+    <a href="<?= $href ?>" class="shortcut-card<?= $main ? ' is-main' : '' ?>" style="--nav-accent:<?= $accent ?>" data-label="<?= htmlspecialchars($label . ' ' . $key) ?>">
+      <span class="q-tile" style="--q-accent:<?= $accent ?>"><?= ic($icon, $main ? 36 : 22) ?></span>
+      <span>
+        <span class="sc-title d-block"><?= htmlspecialchars($label) ?><?php if ($main): ?><span class="sc-tag">โมดูลหลัก</span><?php endif; ?></span>
+        <span class="sc-desc d-block">
+          <?php if (!$c): ?>ไม่มีรายการค้าง<?php else: ?>ยังไม่ได้ส่ง <?= number_format($c['n']) ?><?php if ($c['failed']): ?> · <span class="fail">ส่งไม่ได้ <?= number_format($c['failed']) ?></span><?php endif; ?><?php endif; ?>
+        </span>
+      </span>
+      <?php if ($main): ?><span class="sc-go">เปิดคิวแจ้งเตือน</span><?php endif; ?>
+    </a>
+<?php };
+
+// โมดูลหลักแยกออกมาเป็นการ์ดใหญ่เหนือกลุ่มต่างๆ
+$groups = ckh_nav_groups();
+foreach ($groups['patient'][1] as $i => $m) {
+    if ($m[0] !== 'fracture') continue;
+    echo '<div class="row mb-4"><div class="col-12">';
+    $moduleCard($m, true);
+    echo '</div></div>';
+    unset($groups['patient'][1][$i]);
+}
+?>
+
+<?php foreach ($groups as $grp => [$groupTitle, $mods]): if ($grp === 'settings') continue; ?>
+<div class="section-head"><?= htmlspecialchars($groupTitle) ?></div>
 <div class="row g-3 mb-4">
-  <div class="col-6 col-sm-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-slate"><span class="msi">checklist</span></div>
-      <div>
-        <p class="kpi-label">คิวทั้งหมด</p>
-        <p class="kpi-value"><?= number_format($kpiTotal) ?></p>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-sm-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-amber"><span class="msi">schedule</span></div>
-      <div>
-        <p class="kpi-label">ค้างส่ง</p>
-        <p class="kpi-value" style="color:#d97706"><?= number_format($kpiPending) ?></p>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-sm-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-green"><span class="msi">check_circle</span></div>
-      <div>
-        <p class="kpi-label">ส่งสำเร็จ</p>
-        <p class="kpi-value" style="color:#059669"><?= number_format($kpiSent) ?></p>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-sm-3">
-    <div class="kpi-card">
-      <div class="kpi-icon bg-blue"><span class="msi">today</span></div>
-      <div>
-        <p class="kpi-label">วันนี้</p>
-        <p class="kpi-value" style="color:#1d4ed8"><?= number_format($kpiToday) ?></p>
-      </div>
-    </div>
-  </div>
+  <?php foreach ($mods as $m): ?>
+  <div class="col-12 col-sm-6 col-xl-3"><?php $moduleCard($m); ?></div>
+  <?php endforeach; ?>
 </div>
-
-<!-- ===== QUICK SHORTCUTS ===== -->
-<div class="section-head">
-  <span class="msi" style="color:var(--blue)">grid_view</span>
-  เมนูลัด (Quick Shortcuts)
-</div>
-
-<div class="row g-3 mb-4">
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="patient.php" class="shortcut-card"
-       data-label="จิตเวช กลุ่มเสี่ยง ติดตาม เฝ้าระวัง">
-      <div class="sc-icon">
-        <span class="msi">stethoscope</span>
-      </div>
-      <div>
-        <div class="sc-title">กลุ่มเสี่ยงจิตเวช</div>
-        <div class="sc-desc">ติดตาม · เฝ้าระวัง</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="drugitems01.php" class="shortcut-card"
-       data-label="ยาอันตราย กลุ่มเสี่ยง ตรวจสอบยา">
-      <div class="sc-icon">
-        <span class="msi">medical_services</span>
-      </div>
-      <div>
-        <div class="sc-title">กลุ่มเสี่ยงยาอันตราย</div>
-        <div class="sc-desc">ตรวจสอบรายการยา</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="sexual.php" class="shortcut-card"
-       data-label="ถูกข่มขืน ทำร้าย ร่างกาย เร่งด่วน">
-      <div class="sc-icon">
-        <span class="msi">shield_person</span>
-      </div>
-      <div>
-        <div class="sc-title">ผู้ถูกข่มขืน / ทำร้ายร่างกาย</div>
-        <div class="sc-desc">เร่งด่วน · ละเอียดอ่อน</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="accident_queue_ui.php" class="shortcut-card"
-       data-label="พ.ร.บ ประกัน อุบัติเหตุ รถ">
-      <div class="sc-icon">
-        <span class="msi">car_crash</span>
-      </div>
-      <div>
-        <div class="sc-title">คนไข้ พ.ร.บ.</div>
-        <div class="sc-desc">อุบัติเหตุ · สิทธิประกัน</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="fracture_queue_ui.php" class="shortcut-card"
-       data-label="พลัดตก หกล้ม กระดูก fall risk fracture">
-      <div class="sc-icon">
-        <span class="msi">falling</span>
-      </div>
-      <div>
-        <div class="sc-title">พลัดตก / หกล้ม</div>
-        <div class="sc-desc">ป้องกันซ้ำ · ติดตามผล</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="dashboard.php" class="shortcut-card"
-       data-label="dashboard สรุป กราฟ สถิติ">
-      <div class="sc-icon">
-        <span class="msi">show_chart</span>
-      </div>
-      <div>
-        <div class="sc-title">Dashboard</div>
-        <div class="sc-desc">สรุปข้อมูล · กราฟสถิติ</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="pharm_lab_queue_ui.php" class="shortcut-card"
-       data-label="เภสัช ยา คลังยา จ่ายยา">
-      <div class="sc-icon">
-        <span class="msi">medication</span>
-      </div>
-      <div>
-        <div class="sc-title">งานเภสัชกรรม</div>
-        <div class="sc-desc">LabAlert · ตรวจสอบยา</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="covid_queue_ui.php" class="shortcut-card"
-       data-label="โควิด covid ผู้ติดเชื้อ เคส">
-      <div class="sc-icon">
-        <span class="msi">coronavirus</span>
-      </div>
-      <div>
-        <div class="sc-title">ผู้ติดเชื้อ Covid-19</div>
-        <div class="sc-desc">อัปเดตเคสล่าสุด</div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-12 col-sm-6 col-xl-4">
-    <a href="dengue.php" class="shortcut-card"
-       data-label="ไข้เลือดออก dengue ยุงลาย">
-      <div class="sc-icon">
-        <span class="msi">pest_control</span>
-      </div>
-      <div>
-        <div class="sc-title">โรคไข้เลือดออก</div>
-        <div class="sc-desc">Dengue Surveillance</div>
-      </div>
-    </a>
-  </div>
-
-</div>
+<?php endforeach; ?>
 
 <!-- ===== STATUS SECTIONS (2-col) ===== -->
 <div class="section-head">
-  <span class="msi" style="color:var(--blue)">history</span>
-  ติดตามสถานะแจ้งเตือน (ล่าสุด)
+  <?= ic('history', 15) ?>
+  พลัดตกหกล้ม — รายการแจ้งเตือนล่าสุด
 </div>
 
 <div class="row g-3 mb-2">
@@ -397,7 +197,7 @@ require_once __DIR__ . '/partials/header.php';
   <div class="col-12 col-lg-6">
     <div class="status-card">
       <div class="status-card-head">
-        <span><span class="msi text-warning me-2">hourglass_empty</span>คิวรอส่ง (ล่าสุด)</span>
+        <span><?= ic('clock', 15, 'me-2') ?>คิวรอส่ง (ล่าสุด)</span>
         <a href="fracture_queue_ui.php" class="btn btn-sm btn-outline-secondary"
            style="font-size:.75rem; padding:3px 10px">ดูทั้งหมด</a>
       </div>
@@ -417,7 +217,7 @@ require_once __DIR__ . '/partials/header.php';
           <?php endforeach; ?>
         <?php else: ?>
           <div class="status-empty">
-            <span class="msi">check_circle</span>
+            <?= ic('circle-check', 28) ?>
             <p>ยังไม่มีคิวรอส่งในขณะนี้</p>
           </div>
         <?php endif; ?>
@@ -429,7 +229,7 @@ require_once __DIR__ . '/partials/header.php';
   <div class="col-12 col-lg-6">
     <div class="status-card">
       <div class="status-card-head">
-        <span><span class="msi text-success me-2">check_circle</span>ส่งสำเร็จล่าสุด</span>
+        <span><?= ic('circle-check', 15, 'me-2') ?>ส่งสำเร็จล่าสุด</span>
         <a href="fracture_queue_ui.php?status=1" class="btn btn-sm btn-outline-secondary"
            style="font-size:.75rem; padding:3px 10px">ดูทั้งหมด</a>
       </div>
@@ -449,7 +249,7 @@ require_once __DIR__ . '/partials/header.php';
           <?php endforeach; ?>
         <?php else: ?>
           <div class="status-empty">
-            <span class="msi">mail</span>
+            <?= ic('message-circle', 28) ?>
             <p>ยังไม่มีประวัติการส่งในขณะนี้</p>
           </div>
         <?php endif; ?>
@@ -460,16 +260,6 @@ require_once __DIR__ . '/partials/header.php';
 </div>
 
 <script>
-(function () {
-  const el = document.getElementById('wbDate');
-  if (!el) return;
-  const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
-                    'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-  const thDays   = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
-  const now = new Date();
-  el.textContent = `วัน${thDays[now.getDay()]}ที่ ${now.getDate()} ${thMonths[now.getMonth()]} ${now.getFullYear()+543}`;
-})();
-
 /* Quick search filter */
 document.addEventListener('DOMContentLoaded', function () {
   const cards = Array.from(document.querySelectorAll('.shortcut-card'));

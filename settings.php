@@ -320,7 +320,7 @@ require_once __DIR__ . '/partials/header.php';
 <!-- Page header -->
 <div class="page-header">
   <div>
-    <h1><span class="msi me-2" style="color:var(--blue)">tune</span>ตั้งค่าระบบ</h1>
+    <h1 class="q-h1"><span class="q-tile"><?= ic('settings', 22) ?></span>ตั้งค่าระบบ</h1>
     <p style="margin:4px 0 0; font-size:.88rem; color:var(--muted)">
       ปรับแต่งธีม ขนาดตัวอักษร และการแสดงผลของระบบ
     </p>

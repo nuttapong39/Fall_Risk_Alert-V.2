@@ -44,3 +44,6 @@ flex-test*.png
 *_Alert_Auto Sender.xml
 # ...ยกเว้นชุด import ใน task/ (แจกให้ รพ.อื่นติดตั้งด้วย install_tasks.bat)
 !task/*.xml
+
+# เอกสารเฉพาะหน่วยงาน — ห้ามขึ้น repo
+docs/propersal/

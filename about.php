@@ -40,7 +40,7 @@ require_once __DIR__ . '/partials/header.php';
 ?>
 
 <div class="page-header">
-  <h1><span class="msi me-2" style="color:var(--blue)">info</span><?= htmlspecialchars($PAGE_TITLE) ?></h1>
+  <h1 class="q-h1"><span class="q-tile"><?= ic('info', 22) ?></span><?= htmlspecialchars($PAGE_TITLE) ?></h1>
   <p style="margin:4px 0 0; font-size:.88rem; color:var(--muted)">
     สิ่งที่เปลี่ยนในแต่ละรุ่น พร้อมคู่มือติดตั้งและอัปเดตระบบ MedAlert
   </p>

@@ -260,7 +260,7 @@ require_once __DIR__ . '/partials/header.php';
 <!-- Page header -->
 <div class="page-header">
   <div>
-    <h1><span class="msi me-2" style="color:var(--blue)">key</span>ตั้งค่า MOPH ALERT Keys</h1>
+    <h1 class="q-h1"><span class="q-tile"><?= ic('key-round', 22) ?></span>ตั้งค่า MOPH ALERT Keys</h1>
     <div class="mt-1 d-flex align-items-center gap-2 flex-wrap"
          style="font-size:.82rem; color:var(--muted)">
       <span class="msi" style="font-size:1rem">schedule</span> อัปเดตล่าสุด:

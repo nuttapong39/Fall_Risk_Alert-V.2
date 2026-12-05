@@ -1,6 +1,8 @@
 <?php
 /**
  * had_queue_ui.php — คิวแจ้งเตือน HAD Alert (High Alert Drug)
+ *  - รายการ (ซ้าย) + รายละเอียดและตัวอย่างข้อความ LINE (ขวา) · มุมมองตาราง (Excel/พิมพ์)
+ *  - ?preview=ID คืน HTML ตัวอย่างการ์ด LINE ของแถวนั้น (ต้อง login)
  *  - อ่านจาก had_queue (MedAlert_DB)
  *  - เงื่อนไขดึงข้อมูล = icode (คั่น ,) แก้ผ่านปุ่ม "แก้ไขเงื่อนไขดึงข้อมูล"
  *  - ปุ่ม: แก้เงื่อนไข · Sync จาก HOSxP · ดูตัวอย่าง Flex · Dashboard · รายงานรายวัน
@@ -23,6 +25,20 @@ if (!function_exists('to_utf8_had')) {
   }
 }
 
+/* ---------- ตัวอย่างข้อความ LINE ของแถวเดียว (สร้างจาก builder ตัวจริง) ---------- */
+if (isset($_GET['preview'])) {
+  require_once __DIR__ . '/flex_builders.php';
+  require_once __DIR__ . '/covid_lib.php';       // row_to_utf8()
+  require_once __DIR__ . '/partials/flex_html.php';
+  $st = $dbcon->prepare("SELECT * FROM had_queue WHERE id = :id");
+  $st->execute([':id' => (int)$_GET['preview']]);
+  $r = $st->fetch(PDO::FETCH_ASSOC);
+  header('Content-Type: text/html; charset=utf-8');
+  if (!$r) { http_response_code(404); exit('ไม่พบรายการ'); }
+  echo flex_html(buildHadPayload(row_to_utf8($r))['messages'][0]['contents']['body']);
+  exit;
+}
+
 /* ---------- Filters ---------- */
 $start = isset($_GET['start']) && $_GET['start'] ? $_GET['start'] : date('Y-m-d', strtotime('-90 days'));
 $end   = isset($_GET['end'])   && $_GET['end']   ? $_GET['end']   : date('Y-m-d');
@@ -41,16 +57,10 @@ if ($icode !== '')                      { $w[] = "icode = :c"; $p[':c'] = $icode
 $where = implode(' AND ', $w);
 
 $rows = [];
-$stat = ['total' => 0, 'pending' => 0, 'sent' => 0, 'error' => 0];
 try {
   $st = $dbcon->prepare("SELECT * FROM had_queue WHERE $where ORDER BY vstdate DESC, id DESC");
   $st->execute($p);
   $rows = $st->fetchAll(PDO::FETCH_ASSOC);
-  foreach ($rows as $r) {
-    $stat['total']++;
-    if ((int)$r['status'] === 1) $stat['sent']++; else $stat['pending']++;
-    if (!empty($r['last_error'])) $stat['error']++;
-  }
 } catch (Throwable $e) { $queryError = $e->getMessage(); }
 
 $icodes = [];
@@ -87,55 +97,85 @@ $win     = alert_window('had');
 $winOpen = alert_window_is_open('had');
 $winSum  = alert_window_summary('had');
 
+/* ---------- สถานะต่อแถว ----------
+ * ตัวเลข 8 ต้องตรงกับ $maxTry ของ had_send_pending() ใน HAD.php
+ * manual = รอส่งที่ตัวส่งอัตโนมัติจะไม่หยิบ: นอกช่วงเวลาแจ้งเตือน (ตัดสินด้วย Rx Time, docs/adr/0005) หรือครบจำนวนครั้ง
+ */
+const HAD_UI_MAX_ATTEMPTS = 8;
+$items  = [];
+$count  = ['all' => 0, 'fail' => 0, 'wait' => 0, 'manual' => 0, 'sent' => 0];
+$latest = '';
+foreach ($rows as $r) {
+  $err     = (string)to_utf8_had($r['last_error'] ?? '');
+  $isRx    = !empty($r['rx_at']);
+  $winTs   = strtotime($isRx ? (string)$r['rx_at'] : (string)$r['created_at']) ?: 0;
+  /* วันที่รับยา: Rx Time ถ้ามี · ไม่มีใช้ vstdate + เวลาเข้าคิว — worker ตัดสินช่วงเวลาด้วยค่าเดียวกันนี้ */
+  $time    = $winTs ? date('H:i', $winTs) : '';
+  $date    = $isRx && $winTs ? date('Y-m-d', $winTs) : (string)$r['vstdate'];
+  $stopped = (int)$r['attempt'] >= HAD_UI_MAX_ATTEMPTS;
+  $outWin  = $win['enabled'] && $winTs && !alert_window_is_open('had', $winTs);
+  $state   = (int)$r['status'] === 1 ? 'sent' : ($err !== '' ? 'fail' : (($stopped || $outWin) ? 'manual' : 'wait'));
+  $count['all']++; $count[$state]++;
+  $latest = max($latest, (string)$r['created_at']);
+  $items[] = [
+    'id' => (int)$r['id'], 'state' => $state, 'stopped' => $stopped, 'outWin' => (bool)$outWin, 'isRx' => $isRx,
+    'hn' => (string)to_utf8_had($r['hn']), 'name' => (string)to_utf8_had($r['fullname']),
+    'age' => $r['age'] !== null ? (int)$r['age'] : '', 'sex' => (string)to_utf8_had($r['sex'] ?? ''),
+    'icode' => (string)to_utf8_had($r['icode']), 'drug' => (string)to_utf8_had($r['drug_name']),
+    'qty' => $r['qty'] !== null ? number_format((float)$r['qty'], 2) : '',
+    'date' => $date, 'time' => $time,
+    'attempt' => (int)$r['attempt'], 'tried' => (string)$r['last_attempt_at'],
+    'created' => (string)$r['created_at'], 'sent' => (string)$r['sent_at'],
+    'ref' => (string)$r['out_ref'], 'error' => $err,
+  ];
+}
+$LABELS = ['fail' => 'ส่งไม่ได้', 'wait' => 'รอส่ง', 'manual' => 'ต้องส่งเอง', 'sent' => 'ส่งแล้ว'];
+
 $PAGE_TITLE = 'HAD Alert';
 $PAGE_KEY   = 'had';
 $EXTRA_HEAD = '
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css">
+<link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+<link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
+<link href="assets/css/queue.css?v=' . (int)@filemtime(__DIR__ . '/assets/css/queue.css') . '" rel="stylesheet">
 <style>
-  .had-kpi{border-radius:14px;padding:14px 16px;color:#fff}
-  .had-kpi .n{font-size:1.6rem;font-weight:800;line-height:1.1}
-  .had-kpi .l{font-size:.78rem;opacity:.9}
-  #hadBar{position:fixed;left:50%;transform:translateX(-50%) translateY(120%);bottom:18px;z-index:1050;
-    display:flex;align-items:center;gap:10px;background:#0f172a;color:#fff;padding:10px 16px;
-    border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .22s}
-  #hadBar.show{transform:translateX(-50%) translateY(0)}
-  #hadBar .btn{border-radius:999px;font-size:.82rem}
+  .q-tile { --q-accent:#0e7490; }
+  .q-win { display:flex; gap:8px; align-items:flex-start; border:1px solid var(--card-border); background:var(--card-bg); border-radius:10px; padding:8px 12px; font-size:.82rem; margin-bottom:12px; }
+  .q-win.closed { background:#fffbeb; border-color:#fde68a; color:#78350f; }
+  .q-win .lu { margin-top:3px; }
+  .q-win details summary { cursor:pointer; color:var(--muted); }
+  .q-win code { overflow-wrap:anywhere; }
   #hadSyncResult{display:none;border-radius:8px;padding:10px 14px;font-size:.85rem;margin-top:10px}
   #hadSyncResult.ok{background:#dcfce7;color:#166534} #hadSyncResult.err{background:#fee2e2;color:#991b1b}
   .msi-spin{animation:hadspin 1s linear infinite} @keyframes hadspin{to{transform:rotate(360deg)}}
-  /* สถานะช่วงเวลาแจ้งเตือนของแถวรอส่ง (docs/adr/0005) — มีจุดนำหน้าด้วย ไม่พึ่งสีอย่างเดียว */
-  .had-t{display:inline-block;border-radius:999px;padding:2px 9px;font-weight:600;white-space:nowrap;cursor:help}
-  .had-t::before{content:"\25CF\00a0"}
-  .had-t-in{background:#dcfce7;color:#166534}
-  .had-t-out{background:#ffedd5;color:#9a3412}
-  .had-t-q{background:#f1f5f9;color:#475569;font-weight:500}
 </style>';
 
 require_once __DIR__ . '/partials/header.php';
 ?>
 
-<div class="page-header">
-  <h1><span class="msi me-2" style="color:#0E7490">medication_liquid</span><?= htmlspecialchars($PAGE_TITLE) ?></h1>
-  <div class="d-flex gap-2 flex-wrap">
+<div class="q-head">
+  <span class="q-tile"><?= ic('triangle-alert', 22) ?></span>
+  <div>
+    <h1>HAD Alert — ยาที่ต้องเฝ้าระวังสูง</h1>
+    <div class="q-sub">
+      <?= $latest ? 'เข้าคิวล่าสุด ' . htmlspecialchars(substr($latest, 0, 16)) . ' · ' : '' ?>
+      <a href="dashboard.php?module=had" target="_blank" rel="noopener">Dashboard</a> ·
+      <a href="had_flex_preview.php" target="_blank" rel="noopener">ตัวอย่าง Flex</a> ·
+      <a href="report_daily.php?date=<?= date('Y-m-d') ?>" target="_blank" rel="noopener">รายงานรายวัน</a>
+    </div>
+  </div>
+  <div class="q-actions">
     <?= filter_edit_button('had') ?>
     <button type="button" data-bs-toggle="modal" data-bs-target="#hadWindowModal"
             class="btn btn-sm <?= !$win['enabled'] ? 'btn-outline-secondary' : ($winOpen ? 'btn-outline-success' : 'btn-outline-danger') ?>"
-            title="จำกัดเวลาส่งอัตโนมัติ (ไม่กระทบปุ่มส่งซ้ำทันที)">
-      <span class="msi me-1">schedule</span>ช่วงเวลาแจ้งเตือน
+            title="จำกัดเวลาส่งอัตโนมัติ (ไม่กระทบปุ่มส่งเดี๋ยวนี้)">
+      <?= ic('clock', 15) ?> ช่วงเวลาแจ้งเตือน
+    </button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="qViewBtn" aria-pressed="false">
+      <?= ic('table', 15) ?> <span>มุมมองตาราง</span>
     </button>
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#hadSyncModal">
-      <span class="msi me-1">sync</span>Sync จาก HOSxP
+      <?= ic('download', 15) ?> ดึงข้อมูลจาก HOSxP
     </button>
-    <a href="had_flex_preview.php" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
-      <span class="msi me-1">smartphone</span>ดูตัวอย่าง Flex
-    </a>
-    <a href="dashboard.php?module=had" class="btn btn-outline-success btn-sm" target="_blank" rel="noopener">
-      <span class="msi me-1">insights</span>Dashboard
-    </a>
-    <a href="report_daily.php?date=<?= date('Y-m-d') ?>" class="btn btn-outline-warning btn-sm" target="_blank" rel="noopener">
-      <span class="msi me-1">description</span>รายงานรายวัน
-    </a>
   </div>
 </div>
 
@@ -152,141 +192,95 @@ require_once __DIR__ . '/partials/header.php';
   </div>
 <?php endif; ?>
 
-<div class="alert alert-light border d-flex align-items-start gap-2" style="border-radius:10px;font-size:.83rem">
-  <span class="msi" style="font-size:1rem;color:#0E7490">tune</span>
-  <span>รหัสยา (icode) ที่ใช้ดึงข้อมูลตอนนี้: <b><?= htmlspecialchars($cfgSummary) ?></b>
-    — แก้ได้ที่ปุ่ม "แก้ไขเงื่อนไขดึงข้อมูล"</span>
-</div>
-
-<div class="alert <?= ($win['enabled'] && !$winOpen) ? 'alert-warning' : 'alert-light' ?> border d-flex align-items-start gap-2"
-     style="border-radius:10px;font-size:.83rem">
-  <span class="msi" style="font-size:1rem;color:#0E7490">schedule</span>
-  <span>ช่วงเวลาแจ้งเตือน (เฉพาะการส่งอัตโนมัติ): <b><?= htmlspecialchars($winSum) ?></b>
-    <?php if ($win['enabled'] && !$winOpen): ?>
-      — <b class="text-danger">ขณะนี้อยู่นอกช่วง</b> จะเริ่มส่งอัตโนมัติอีกครั้ง
-      <b><?= htmlspecialchars($win['start']) ?> น.</b> เฉพาะรายการ<b>ที่สั่งยาในช่วงเวลา</b> (ไฮไลต์สีเขียว)
-      — รายการสีส้มต้องกด "ส่งซ้ำทันที" เอง (การดึงข้อมูลจาก HOSxP ยังทำงานตามปกติ)
-    <?php elseif ($win['enabled']): ?>
-      — ขณะนี้<b class="text-success">อยู่ในช่วง</b> ส่งอัตโนมัติเฉพาะรายการที่สั่งยาในช่วงเวลา (สีเขียว)
-      รายการสีส้มต้องกด "ส่งซ้ำทันที" เอง
+<div class="q-win<?= ($win['enabled'] && !$winOpen) ? ' closed' : '' ?>">
+  <?= ic('clock', 15) ?>
+  <div>
+    ช่วงเวลาส่งอัตโนมัติ: <b><?= htmlspecialchars($winSum) ?></b>
+    <?php if ($win['enabled']): ?>
+      — ขณะนี้<b><?= $winOpen ? 'อยู่ในช่วง' : 'อยู่นอกช่วง' ?></b>
+      · ส่งอัตโนมัติเฉพาะรายการที่สั่งยาในช่วงเวลา รายการอื่นอยู่ในแท็บ “ต้องส่งเอง”
     <?php endif; ?>
-    — แก้ได้ที่ปุ่ม "ช่วงเวลาแจ้งเตือน" · เวลาเครื่องเซิร์ฟเวอร์ตอนนี้ <b><?= date('H:i') ?> น.</b></span>
+    · เวลาเซิร์ฟเวอร์ <?= date('H:i') ?> น.
+    <details><summary>รหัสยาที่ดึงข้อมูล (<?= count($icodesNow) ?> รหัส)</summary><code><?= htmlspecialchars($cfgSummary) ?></code></details>
+  </div>
 </div>
 
-<div class="row g-3 mb-3">
-  <?php foreach ([
-    ['ทั้งหมด', $stat['total'],   '135deg,#22d3ee,#0e7490'],
-    ['รอส่ง',   $stat['pending'], '135deg,#f59e0b,#b45309'],
-    ['ส่งแล้ว', $stat['sent'],    '135deg,#22c55e,#15803d'],
-    ['มี Error', $stat['error'],  '135deg,#94a3b8,#475569'],
-  ] as [$lab, $n, $grad]): ?>
-    <div class="col-6 col-lg-3">
-      <div class="had-kpi" style="background:linear-gradient(<?= $grad ?>)">
-        <div class="n"><?= number_format($n) ?></div><div class="l"><?= $lab ?></div>
+<div class="q-toolbar">
+  <div class="q-tabs" id="qTabs">
+    <?php foreach (['all' => 'ทั้งหมด'] + $LABELS as $k => $label): ?>
+      <button type="button" data-tab="<?= $k ?>" aria-pressed="<?= $k === 'all' ? 'true' : 'false' ?>"><?= $label ?> <?= $count[$k] ?></button>
+    <?php endforeach; ?>
+  </div>
+  <form class="q-filter" method="get">
+    <input type="date" class="form-control form-control-sm" name="start" value="<?= htmlspecialchars($start) ?>" aria-label="ตั้งแต่วันที่">
+    <span class="q-meta">ถึง</span>
+    <input type="date" class="form-control form-control-sm" name="end" value="<?= htmlspecialchars($end) ?>" aria-label="ถึงวันที่">
+    <select name="icode" class="form-select form-select-sm" style="width:auto" aria-label="รหัสยา">
+      <option value="">รหัสยา: ทั้งหมด</option>
+      <?php foreach ($icodes as $c): ?>
+        <option value="<?= htmlspecialchars($c) ?>" <?= $icode === $c ? 'selected' : '' ?>><?= htmlspecialchars($c) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <button class="btn btn-outline-primary btn-sm q-btn"><?= ic('filter', 14) ?> แสดง</button>
+    <a class="btn btn-outline-secondary btn-sm q-btn" href="had_queue_ui.php" title="รีเซ็ตตัวกรอง" aria-label="รีเซ็ตตัวกรอง"><?= ic('rotate-ccw', 15) ?></a>
+    <input type="search" class="form-control form-control-sm" id="qSearch" placeholder="ค้นหา HN / ชื่อ / ยา" aria-label="ค้นหา">
+  </form>
+</div>
+
+<!-- รายการ + รายละเอียด -->
+<div class="q-split" id="qSplit">
+  <div class="card">
+    <div class="q-list-head">
+      <input class="form-check-input mt-0" type="checkbox" id="qAll" aria-label="เลือกทุกรายการที่แสดง">
+      <span id="qInfo"></span>
+      <div class="q-bulk" id="qBulk" hidden>
+        <button type="button" class="btn btn-primary btn-sm q-btn" data-bulk="send_now"><?= ic('send', 14) ?> ส่งเดี๋ยวนี้</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm q-btn" data-bulk="clear_error"><?= ic('eraser', 14) ?> ล้างข้อผิดพลาด</button>
       </div>
     </div>
-  <?php endforeach; ?>
-</div>
-
-<form class="card p-3 mb-3" method="get">
-  <div class="row g-2 align-items-end">
-    <div class="col-6 col-md-3">
-      <label class="form-label" style="font-size:.8rem">ตั้งแต่วันที่</label>
-      <input type="date" name="start" class="form-control form-control-sm" value="<?= htmlspecialchars($start) ?>">
-    </div>
-    <div class="col-6 col-md-3">
-      <label class="form-label" style="font-size:.8rem">ถึงวันที่</label>
-      <input type="date" name="end" class="form-control form-control-sm" value="<?= htmlspecialchars($end) ?>">
-    </div>
-    <div class="col-6 col-md-2">
-      <label class="form-label" style="font-size:.8rem">สถานะ</label>
-      <select name="status" class="form-select form-select-sm">
-        <option value="all" <?= $status === 'all' ? 'selected' : '' ?>>ทั้งหมด</option>
-        <option value="0"   <?= $status === '0'   ? 'selected' : '' ?>>รอส่ง</option>
-        <option value="1"   <?= $status === '1'   ? 'selected' : '' ?>>ส่งแล้ว</option>
-      </select>
-    </div>
-    <div class="col-6 col-md-2">
-      <label class="form-label" style="font-size:.8rem">รหัสยา (icode)</label>
-      <select name="icode" class="form-select form-select-sm">
-        <option value="">ทั้งหมด</option>
-        <?php foreach ($icodes as $c): ?>
-          <option value="<?= htmlspecialchars($c) ?>" <?= $icode === $c ? 'selected' : '' ?>><?= htmlspecialchars($c) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </div>
-    <div class="col-12 col-md-2 d-flex gap-2">
-      <button class="btn btn-primary btn-sm flex-grow-1"><span class="msi me-1">search</span>ค้นหา</button>
-      <a class="btn btn-outline-secondary btn-sm" href="had_queue_ui.php" title="รีเซ็ต"><span class="msi">restart_alt</span></a>
+    <div class="q-scroll">
+      <div id="qList"></div>
+      <div class="p-2 text-center" id="qMoreWrap" hidden><button type="button" class="btn btn-link btn-sm" id="qMore">แสดงเพิ่ม</button></div>
     </div>
   </div>
-</form>
+  <div class="card q-detail" id="qDetail" aria-live="polite"></div>
+</div>
 
-<form id="hadForm" method="post" action="had_queue_action.php">
+<!-- มุมมองตาราง (ส่งออก Excel / พิมพ์) -->
+<div class="card p-3" id="qTable" hidden>
+  <div class="table-responsive">
+    <table id="tblHad" class="table table-hover align-middle nowrap mb-0" style="width:100%">
+      <thead><tr>
+        <th>ID</th><th>สถานะ</th><th>HN</th><th>ชื่อ-สกุล</th><th>อายุ</th><th>รหัสยา</th><th>ชื่อยา</th><th>จำนวน</th>
+        <th>วันที่รับยา</th><th>เวลา</th><th>Attempt</th><th>Error</th><th>Sent</th>
+      </tr></thead>
+      <tbody>
+        <?php foreach ($items as $r): ?>
+        <tr>
+          <td><?= $r['id'] ?></td>
+          <td><span class="q-chip <?= $r['state'] ?>"><?= $LABELS[$r['state']] ?></span></td>
+          <?php foreach (['hn','name','age','icode','drug','qty','date','time','attempt','error','sent'] as $k): ?>
+          <td<?= $k === 'error' ? ' style="max-width:220px;white-space:normal;color:#b91c1c"' : '' ?>><?= htmlspecialchars((string)$r[$k]) ?></td>
+          <?php endforeach; ?>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<form id="bulkForm" method="post" action="had_queue_action.php" hidden>
   <input type="hidden" name="token"  value="<?= htmlspecialchars(HAD_UI_ACTION_TOKEN) ?>">
-  <input type="hidden" name="action" id="hadAction" value="">
-  <div class="card p-3">
-    <div class="table-responsive">
-      <table id="tblHad" class="table table-hover align-middle" style="width:100%">
-        <thead>
-          <tr>
-            <th style="width:34px"><input type="checkbox" id="hadAll" class="form-check-input"></th>
-            <th>สถานะ</th><th>HN</th><th>ชื่อ-สกุล</th><th>อายุ</th>
-            <th>รหัสยา</th><th>ชื่อยา</th><th>จำนวน</th><th>วันที่รับยา</th><th>Error</th>
-          </tr>
-        </thead>
-        <tbody>
-        <?php foreach ($rows as $r): ?>
-          <tr>
-            <td><input type="checkbox" class="form-check-input hadchk" name="ids[]" value="<?= (int)$r['id'] ?>"></td>
-            <td><?= (int)$r['status'] === 1
-                  ? '<span class="badge bg-success">ส่งแล้ว</span>'
-                  : '<span class="badge bg-warning text-dark">รอส่ง</span>' ?></td>
-            <td><?= htmlspecialchars(to_utf8_had($r['hn'])) ?></td>
-            <td><?= htmlspecialchars(to_utf8_had($r['fullname'])) ?></td>
-            <td><?= $r['age'] !== null ? (int)$r['age'] : '-' ?></td>
-            <td><code><?= htmlspecialchars(to_utf8_had($r['icode'])) ?></code></td>
-            <td><b style="color:#0E7490"><?= htmlspecialchars(to_utf8_had($r['drug_name'])) ?></b></td>
-            <td><?= $r['qty'] !== null ? number_format((float)$r['qty'], 2) : '-' ?></td>
-            <?php
-              /* วันที่รับยา: Rx Time ถ้ามี · ไม่มีใช้ vstdate + เวลาเข้าคิว (created_at อาจเป็นวันที่
-                 import คนละวันกับวันรับยา) — worker ตัดสินช่วงเวลาด้วยค่าเดียวกันนี้ (docs/adr/0005) */
-              $isRx  = !empty($r['rx_at']);
-              $winTs = strtotime($isRx ? (string)$r['rx_at'] : (string)$r['created_at']) ?: 0;
-              $dtTxt = $isRx ? date('Y-m-d H:i', $winTs) : ((string)$r['vstdate'] . ($winTs ? ' ' . date('H:i', $winTs) : ''));
-              $dtCls = ''; $dtTip = '';
-              if ((int)$r['status'] === 0 && $win['enabled'] && $winTs) {
-                $inWin = alert_window_is_open('had', $winTs);
-                if (!$isRx) {
-                  $dtCls = 'had-t had-t-q';
-                  $dtTip = 'เวลาเข้าคิว ' . date('Y-m-d H:i', $winTs) . ' (ไม่มีเวลาสั่งยาจาก HOSxP) — '
-                         . ($inWin ? 'ในช่วงเวลา ระบบส่งอัตโนมัติ' : 'นอกช่วงเวลา ต้องกดส่งซ้ำทันทีเอง');
-                } elseif ($inWin) {
-                  $dtCls = 'had-t had-t-in';  $dtTip = 'ในช่วงเวลาแจ้งเตือน — ระบบส่งอัตโนมัติ';
-                } else {
-                  $dtCls = 'had-t had-t-out'; $dtTip = 'นอกช่วงเวลาแจ้งเตือน — ต้องกดส่งซ้ำทันทีเอง';
-                }
-              }
-            ?>
-            <td data-order="<?= (int)(strtotime($dtTxt) ?: 0) ?>"><?php if ($dtCls): ?><span class="<?= $dtCls ?>" title="<?= htmlspecialchars($dtTip) ?>"><?= htmlspecialchars($dtTxt) ?></span><?php else: ?><?= htmlspecialchars($dtTxt) ?><?php endif; ?></td>
-            <td><?= $r['last_error']
-                  ? '<span class="text-danger" style="font-size:.78rem">' . htmlspecialchars(mb_substr(to_utf8_had($r['last_error']), 0, 80)) . '</span>'
-                  : '<span class="text-muted">-</span>' ?></td>
-          </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
-  </div>
+  <input type="hidden" name="action" id="qAction" value="">
+  <div id="qIds"></div>
 </form>
 
-<div id="hadBar">
-  <span class="msi" style="color:#fbbf24">checklist</span>
-  <span id="hadCount">0 รายการที่เลือก</span>
-  <button type="button" class="btn btn-success btn-sm" data-act="send_now"    data-label="ส่งซ้ำทันที"><span class="msi">send</span> ส่งซ้ำทันที</button>
-  <button type="button" class="btn btn-danger  btn-sm" data-act="clear_error" data-label="ล้าง Error"><span class="msi">backspace</span> ล้าง Error</button>
-  <button type="button" class="btn btn-outline-light btn-sm" id="hadCancel"><span class="msi">close</span></button>
-</div>
+<template id="qIcons">
+  <span data-i="fail"><?= ic('circle-x', 13) ?></span><span data-i="wait"><?= ic('clock', 13) ?></span><span data-i="sent"><?= ic('circle-check', 13) ?></span>
+  <span data-i="manual"><?= ic('send', 13) ?></span>
+  <span data-i="send"><?= ic('send', 15) ?></span><span data-i="requeue"><?= ic('clock', 15) ?></span><span data-i="clear"><?= ic('eraser', 15) ?></span>
+  <span data-i="history"><?= ic('history', 15) ?></span><span data-i="chat"><?= ic('message-circle', 15) ?></span>
+</template>
 
 <!-- Sync modal -->
 <div class="modal fade" id="hadSyncModal" tabindex="-1" aria-hidden="true">
@@ -333,7 +327,7 @@ require_once __DIR__ . '/partials/header.php';
             <span>จำกัดเฉพาะ<b>การส่งอัตโนมัติ</b>เท่านั้น · การดึงข้อมูลจาก HOSxP ยังทำงานทั้งวัน
               แต่ <b>auto-send เฉพาะรายการที่เวลาสั่งยาใน HOSxP อยู่ในช่วงเวลานี้เท่านั้น</b> —
               รายการที่สั่งนอกช่วงจะค้าง "รอส่ง" ตลอดไป ไม่ไหลออกเองแม้หน้าต่างจะเปิดรอบถัดไป ·
-              ต้องกดปุ่ม "<b>ส่งซ้ำทันที</b>" เองเท่านั้น (<b>ใช้ได้ตลอดเวลา</b> ไม่ถูกจำกัด)</span>
+              ต้องกดปุ่ม "<b>ส่งเดี๋ยวนี้</b>" เองเท่านั้น (<b>ใช้ได้ตลอดเวลา</b> ไม่ถูกจำกัด)</span>
           </div>
 
           <div class="form-check form-switch mb-3">
@@ -380,36 +374,39 @@ $EXTRA_FOOTER = '
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script>
 /* ค่าจากฝั่ง PHP — ต้องเป็นตัวเลขชุดเดียวกับที่ worker ใช้จริง (ดู alert_window_loader.php) */
 var HAD_WIN_LIMIT = ' . AW_SEND_LIMIT . ', HAD_WIN_CRON = ' . AW_CRON_MIN . ';
 var HAD_WIN_ON    = ' . ($win['enabled'] ? 'true' : 'false') . ';
 var HAD_WIN_SMIN  = ' . aw_minutes($win['start']) . ', HAD_WIN_EMIN = ' . aw_minutes($win['end']) . ';
 var HAD_WIN_TXT   = ' . json_encode($winSum, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
-$(function () {
-  $("#tblHad").DataTable({
-    pageLength: 25, order: [[8, "desc"]],
-    columnDefs: [{ orderable: false, targets: 0 }],
-    language: { search: "ค้นหา:", lengthMenu: "แสดง _MENU_ แถว", info: "_START_-_END_ จาก _TOTAL_",
-                paginate: { previous: "ก่อนหน้า", next: "ถัดไป" }, zeroRecords: "ไม่พบข้อมูล", emptyTable: "ยังไม่มีข้อมูลในคิว" }
-  });
-});
 
-function hadUpdate() {
-  var n = document.querySelectorAll(".hadchk:checked").length;
-  document.getElementById("hadCount").textContent = n + " รายการที่เลือก";
-  document.getElementById("hadBar").classList.toggle("show", n > 0);
-}
-document.addEventListener("change", function (e) {
-  if (e.target.id === "hadAll") {
-    document.querySelectorAll(".hadchk").forEach(function (c) { c.checked = e.target.checked; });
-  }
-  if (e.target.classList.contains("hadchk") || e.target.id === "hadAll") hadUpdate();
-});
-document.getElementById("hadCancel").addEventListener("click", function () {
-  document.querySelectorAll(".hadchk, #hadAll").forEach(function (c) { c.checked = false; });
-  hadUpdate();
-});
+/* ไม่มี requeue โดยตั้งใจ (เฉพาะโมดูลนี้) — ดู had_queue_action.php */
+window.QUEUE = { table: "#tblHad", exportName: "had_queue", orderCol: 8, preview: "had_queue_ui.php?preview=",
+  actions: ["send_now", "clear_error"],
+  tab: ' . json_encode($status === '1' ? 'sent' : 'all') . ',
+  rows: ' . json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ' };
+QUEUE.meta = r => "HN " + r.hn + " · " + r.drug;
+QUEUE.sub = r => "HN " + r.hn + (r.age !== "" ? " · อายุ " + r.age + " ปี" : "") + (r.sex ? " · " + r.sex : "");
+QUEUE.search = r => r.hn + " " + r.name + " " + r.drug + " " + r.icode;
+QUEUE.fields = (r, thDate) => [["ชื่อยา", r.drug], ["รหัสยา (icode)", r.icode], ["จำนวน", r.qty],
+  [r.isRx ? "เวลาสั่งยา" : "วันที่รับยา (เวลาเข้าคิว)", thDate(r.date) + (r.time ? " " + r.time + " น." : "")]];
+QUEUE.note = r => {
+  if (r.state === "sent") return null;
+  const why = r.stopped ? "ครบจำนวนครั้งหรือถูกพักไว้ (" + r.attempt + " ครั้ง) ตัวส่งอัตโนมัติจะไม่หยิบรายการนี้"
+    : r.outWin ? "สั่งยานอกช่วงเวลาแจ้งเตือน ตัวส่งอัตโนมัติจะไม่หยิบรายการนี้" : "";
+  if (r.state === "fail") return (why || "ลองแล้ว " + r.attempt + " ครั้ง ระบบจะลองใหม่ในรอบอัตโนมัติถัดไป") + (why ? " — ต้องกด “ส่งเดี๋ยวนี้” เอง" : "");
+  return why ? why + " — ถ้าต้องการแจ้งเตือนให้กด “ส่งเดี๋ยวนี้”" : null;
+};
+/* เตือนเฉพาะ send_now ตอนอยู่นอกช่วง — คำนวณจากนาฬิกาเบราว์เซอร์ตอนคลิก */
+QUEUE.warn = action => (action === "send_now" && !hadWinOpenNow())
+  ? "ขณะนี้อยู่นอกช่วงเวลาแจ้งเตือน (" + HAD_WIN_TXT + ") ข้อความจะเข้า LINE ทันที ไม่รอถึงเวลาที่ตั้งไว้" : "";
+
 /* คำนวณใหม่จากนาฬิกา "เบราว์เซอร์" ตอนคลิก ไม่ใช้ค่าที่ PHP คำนวณไว้ตอน render
    เพราะห้องยามักเปิดหน้านี้ค้างไว้ข้ามเวลา 16:30 พอดี (เป็นกะที่ฟีเจอร์นี้ออกแบบมาเพื่อ) */
 function hadWinOpenNow() {
@@ -420,29 +417,6 @@ function hadWinOpenNow() {
     ? (n >= HAD_WIN_SMIN && n < HAD_WIN_EMIN)
     : (n >= HAD_WIN_SMIN || n < HAD_WIN_EMIN);
 }
-
-document.querySelectorAll("#hadBar [data-act]").forEach(function (b) {
-  b.addEventListener("click", function () {
-    var n = document.querySelectorAll(".hadchk:checked").length;
-    if (!n) return;
-    var body = "ดำเนินการกับ " + n + " รายการที่เลือก (เฉพาะแถวในหน้าปัจจุบัน)";
-    /* เตือนเฉพาะ send_now — clear_error ไม่ได้ยิง LINE ออกไปจริง */
-    if (b.dataset.act === "send_now" && !hadWinOpenNow()) {
-      body += "<div class=\'mt-2 text-danger\' style=\'font-size:.85rem\'>"
-            + "⚠ ขณะนี้อยู่<b>นอกช่วงเวลาแจ้งเตือน</b> (" + HAD_WIN_TXT + ")<br>"
-            + "การกดปุ่มนี้จะ<b>ยิง LINE ออกไปทันที</b> ไม่รอถึงเวลาที่ตั้งไว้</div>";
-    }
-    Swal.fire({
-      title: this.dataset.label, icon: "question", showCancelButton: true,
-      html: body,
-      confirmButtonText: "ยืนยัน", cancelButtonText: "ยกเลิก", reverseButtons: true
-    }).then(function (r) {
-      if (!r.isConfirmed) return;
-      document.getElementById("hadAction").value = b.dataset.act;
-      document.getElementById("hadForm").submit();
-    });
-  });
-});
 
 /* ตัวคำนวณความจุสดในโมดัลช่วงเวลา — ความจุ = (ความยาวช่วง ÷ รอบ Cron) × LIMIT ต่อรอบ
    โดยเลขทั้งสองตัวมาจาก AW_CRON_MIN / AW_SEND_LIMIT ที่ worker ใช้จริง (ฝังมาข้างบน)
@@ -517,5 +491,6 @@ function hadSync() {
     .catch(function (e) { out.style.display = "block"; out.className = "err"; out.textContent = "เชื่อมต่อไม่สำเร็จ: " + e; })
     .finally(function () { btn.disabled = false; ic.classList.remove("msi-spin"); tx.textContent = "เริ่ม Sync"; });
 }
-</script>';
+</script>
+<script src="assets/js/queue_list.js?v=' . (int)@filemtime(__DIR__ . '/assets/js/queue_list.js') . '"></script>';
 require_once __DIR__ . '/partials/footer.php';

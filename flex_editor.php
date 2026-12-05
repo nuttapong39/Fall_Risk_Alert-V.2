@@ -128,7 +128,7 @@ require_once __DIR__ . '/partials/header.php';
 <input type="hidden" name="module" value="<?=$e($cur)?>">
 
 <div class="page-header">
-  <h1><span class="msi me-2" style="color:var(--blue)">palette</span>ปรับแต่ง Flex Message</h1>
+  <h1 class="q-h1"><span class="q-tile"><?= ic('palette', 22) ?></span>ปรับแต่ง Flex Message</h1>
   <div class="fe-tools">
     <label style="margin:0;color:var(--muted)">Module:</label>
     <select onchange="location.href='flex_editor.php?m='+this.value">

@@ -26,7 +26,9 @@ require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/nav_counts.php';
 function ckh_nav_item(array $it, string $cur, array $counts): string {
   [$key, $href, $icon, $label] = $it;
-  $h = '<a href="' . $href . '" class="nav-item' . ckh_active($key, $cur) . '"><span class="nav-ic">' . ic($icon, 17) . '</span><span>' . $label . '</span>';
+  $main = $key === 'fracture';   // โมดูลหลักของระบบ ให้เด่นกว่าโมดูลอื่นในเมนู
+  $style = isset($it[4]) ? ' style="--nav-accent:' . $it[4] . '"' : '';
+  $h = '<a href="' . $href . '" class="nav-item' . ($main ? ' is-main' : '') . ckh_active($key, $cur) . '"' . $style . '><span class="nav-ic">' . ic($icon, $main ? 24 : 17) . '</span><span>' . $label . ($main ? '<span class="nav-main-tag">โมดูลหลัก</span>' : '') . '</span>';
   if (isset($counts[$key])) {
     $c = $counts[$key];
     $t = 'ยังไม่ส่ง ' . $c['n'] . ' รายการใน 30 วัน' . ($c['failed'] ? ' (ส่งไม่สำเร็จ ' . $c['failed'] . ')' : '');
@@ -611,37 +613,14 @@ $navTop = [
   ['home','index.php','house','หน้าหลัก'],
   ['dashboard','dashboard.php','bar-chart-3','แดชบอร์ด'],
 ];
-$navGroups = [
-  'patient' => ['กลุ่มผู้ป่วย', [
-    ['accident','accident_queue_ui.php','car','พ.ร.บ.'],
-    ['fracture','fracture_queue_ui.php','bone','พลัดตกหกล้ม'],
-    ['patient','patient.php','brain','กลุ่มเสี่ยงจิตเวช'],
-    ['drug','drugitems01.php','pill','กลุ่มเสี่ยงยาอันตราย'],
-    ['sexual','sexual.php','shield-alert','ผู้ถูกกระทำรุนแรง'],
-  ]],
-  'disease' => ['โรคติดต่อ', [
-    ['covid','covid_queue_ui.php','biohazard','Covid-19'],
-    ['dengue','dengue_queue_ui.php','thermometer','ไข้เลือดออก'],
-    ['lepto','Leptospira.php','rat','เลปโตสไปโรสิส'],
-    ['scrub','scrubtyphus.php','bug','สครับไทฟัส'],
-  ]],
-  'support' => ['เภสัชและแล็บ', [
-    ['pharm','pharm_lab_queue_ui.php','flask-conical','Lab วิกฤต'],
-    ['lab_hemato','lab_hemato_queue_ui.php','droplet','Hematocrit'],
-    ['had','had_queue_ui.php','triangle-alert','HAD Alert'],
-    ['drugs_alert','drugs_alert.php','pill-bottle','Drug Alert'],
-  ]],
-  'settings' => ['ตั้งค่าระบบ', [
-    ['settings','settings.php','settings','ตั้งค่าทั่วไป'],
-    ['db_config','db_config_admin.php','database','ฐานข้อมูล'],
-    ['moph_keys','moph_keys_admin.php','key-round','MOPH Key และ Telegram'],
-    ['flex_editor','flex_editor.php','palette','ข้อความ LINE'],
-    ['about','about.php','info','เกี่ยวกับระบบ'],
-  ]],
-];
+$navGroups = ckh_nav_groups();
 ?>
     <div class="nav-section-label">ภาพรวม</div>
-    <?php foreach ($navTop as $it) echo ckh_nav_item($it, $cur, $counts); ?>
+    <?php foreach ($navTop as $it) echo ckh_nav_item($it, $cur, $counts);
+    // โมดูลหลักอยู่ใต้หน้าหลัก/แดชบอร์ด แยกจากกลุ่ม (เฉพาะเมนูข้าง หน้าหลักยังจัดตามกลุ่มเดิม)
+    foreach ($navGroups['patient'][1] as $i => $it) {
+      if ($it[0] === 'fracture') { echo ckh_nav_item($it, $cur, $counts); unset($navGroups['patient'][1][$i]); }
+    } ?>
 
     <?php foreach ($navGroups as $grp => [$title, $items]): ?>
     <div class="nav-group" data-grp="<?= $grp ?>">

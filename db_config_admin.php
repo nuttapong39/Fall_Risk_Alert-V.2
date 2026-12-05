@@ -233,7 +233,7 @@ require_once __DIR__ . '/partials/header.php';
 
 <div class="page-header">
   <div>
-    <h1><span class="msi me-2" style="color:var(--blue)">storage</span>ตั้งค่าฐานข้อมูล</h1>
+    <h1 class="q-h1"><span class="q-tile"><?= ic('database', 22) ?></span>ตั้งค่าฐานข้อมูล</h1>
     <div class="mt-1 d-flex align-items-center gap-2 flex-wrap" style="font-size:.82rem; color:var(--muted)">
       <span class="msi" style="font-size:1rem">schedule</span> อัปเดตล่าสุด:
       <?php

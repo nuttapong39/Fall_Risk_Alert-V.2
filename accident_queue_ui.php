@@ -131,51 +131,9 @@ $PAGE_KEY   = 'accident';
 $EXTRA_HEAD = '
 <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
 <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
+<link href="assets/css/queue.css?v=' . (int)@filemtime(__DIR__ . '/assets/css/queue.css') . '" rel="stylesheet">
 <style>
-  .q-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
-  .q-tile { width:42px; height:42px; border-radius:11px; display:grid; place-items:center; background:#92400e; color:#fff; flex:none; }
-  .q-head h1 { font-size:1.3rem; margin:0; }
-  .q-sub { font-size:.8rem; color:var(--muted); }
-  .q-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
-  .q-actions .btn, .q-btn { display:inline-flex; align-items:center; gap:6px; }
-  .q-toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
-  .q-tabs { display:flex; gap:4px; background:var(--nav-ic-bg); padding:4px; border-radius:10px; }
-  .q-tabs button { border:0; background:none; border-radius:7px; padding:5px 12px; font:inherit; font-size:.85rem; font-weight:600; color:var(--text); }
-  .q-tabs button[aria-pressed=true] { background:var(--card-bg); box-shadow:var(--card-shadow); }
-  .q-filter { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-  .q-filter input { width:auto; max-width:180px; }
-  .q-filter .flatpickr-input { width:150px; }
-  .q-split { display:grid; grid-template-columns:minmax(280px,340px) minmax(0,1fr); gap:12px; align-items:start; }
-  .q-split[hidden], .q-tabs[hidden], .q-bulk[hidden] { display:none; }
-  .q-list-head { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--card-border); font-size:.8rem; color:var(--muted); min-height:46px; flex-wrap:wrap; }
-  .q-bulk { display:flex; gap:4px; flex-wrap:wrap; width:100%; }
-  .q-scroll { max-height:calc(100vh - 290px); min-height:300px; overflow-y:auto; }
-  .q-row { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-bottom:1px solid var(--card-border); border-left:3px solid transparent; cursor:pointer; }
-  .q-row.on { background:var(--blue-50); border-left-color:var(--blue); }
-  .q-row input { margin-top:5px; flex:none; }
-  .q-row-main { display:block; flex:1; min-width:0; background:none; border:0; padding:0; text-align:left; font:inherit; color:var(--text); }
-  .q-line { display:flex; justify-content:space-between; gap:8px; align-items:center; }
-  .q-line + .q-line { margin-top:4px; }
-  .q-meta { font-size:.76rem; color:var(--muted); }
-  .q-chip { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:1px 9px; font-size:.74rem; font-weight:700; white-space:nowrap; flex:none; }
-  .q-chip.fail { background:#fee2e2; color:#991b1b; }
-  .q-chip.wait { background:#fef3c7; color:#92400e; }
-  .q-chip.sent { background:#dcfce7; color:#166534; }
-  .q-detail { padding:18px; }
-  .q-detail h2 { font-size:1.2rem; margin:0; }
-  .q-error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:10px 14px; font-size:.85rem; margin-top:12px; }
-  .q-error pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.75rem; margin:6px 0 0; }
-  .q-cols { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; margin-top:14px; }
-  .q-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; }
-  .q-fields dt { font-size:.74rem; color:var(--muted); font-weight:400; }
-  .q-fields dd { margin:0; font-weight:600; font-size:.9rem; overflow-wrap:anywhere; }
-  .q-history { font-size:.84rem; padding-left:1.2rem; margin:6px 0 0; }
-  .q-preview { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; color:#111827; line-height:1.4; min-height:120px; }
-  .q-foot { display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid var(--card-border); margin-top:16px; padding-top:14px; }
-  .q-empty { padding:40px 16px; text-align:center; color:var(--muted); font-size:.88rem; }
-  @media (max-width: 1399.98px) { .q-cols { grid-template-columns:minmax(0,1fr); } .q-preview { max-width:340px; } }
-  @media (max-width: 767.98px) { .q-split { grid-template-columns:minmax(0,1fr); } .q-filter { margin-left:0; } }
-
+  .q-tile { --q-accent:#92400e; }
   #accSyncResult { display:none; border-radius:8px; padding:10px 14px; font-size:.85rem; font-weight:500; margin-top:10px }
   #accSyncResult.ok  { background:#dcfce7; color:#166534 }
   #accSyncResult.err { background:#fee2e2; color:#991b1b }
@@ -276,7 +234,7 @@ require_once __DIR__ . '/partials/header.php';
 
 <form id="bulkForm" method="post" action="accident_queue_action.php" hidden>
   <input type="hidden" name="token"  value="<?= htmlspecialchars(ACCIDENT_UI_ACTION_TOKEN) ?>">
-  <input type="hidden" name="action" id="accAction" value="">
+  <input type="hidden" name="action" id="qAction" value="">
   <div id="qIds"></div>
 </form>
 
@@ -353,10 +311,19 @@ $EXTRA_FOOTER = '
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script>
-window.ACC_ROWS = ' . json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ';
-window.ACC_TAB = ' . json_encode(['0' => 'wait', '1' => 'sent'][$status] ?? 'all') . ';
+window.QUEUE = { table: "#tblAcc", exportName: "accident_queue", orderCol: 5, preview: "accident_queue_ui.php?preview=",
+  actions: ["send_now", "requeue", "clear_error"],
+  tab: ' . json_encode(['0' => 'wait', '1' => 'sent'][$status] ?? 'all') . ',
+  rows: ' . json_encode($items, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ' };
+QUEUE.meta = r => "HN " + r.hn + " · สิทธิ " + r.pttype + " · " + r.time;
+QUEUE.sub = r => "HN " + r.hn + " · AN/VN " + r.an;
+QUEUE.search = r => r.hn + " " + r.an + " " + r.name;
+QUEUE.fields = (r, thDate) => [["สิทธิการรักษา", r.pttname], ["รหัสสิทธิ", r.pttype], ["วันที่รับบริการ", thDate(r.date)], ["เวลา", r.time ? r.time + " น." : ""]];
+QUEUE.note = r => r.state !== "fail" ? null : (r.stopped
+  ? "ลองครบ " + r.attempt + " ครั้งแล้ว ระบบหยุดส่งอัตโนมัติ — แก้สาเหตุแล้วกด “ส่งเดี๋ยวนี้” หรือ “ให้ส่งในรอบอัตโนมัติถัดไป”"
+  : "ลองแล้ว " + r.attempt + " ครั้ง ระบบจะลองใหม่ในรอบอัตโนมัติถัดไป");
 </script>
-<script src="assets/js/accident_queue.js?v=' . (int)@filemtime(__DIR__ . '/assets/js/accident_queue.js') . '"></script>
+<script src="assets/js/queue_list.js?v=' . (int)@filemtime(__DIR__ . '/assets/js/queue_list.js') . '"></script>
 <script>
 // ── Sync from HOSxP (AJAX) ────────────────────────────────────────────────
 function doAccSync() {

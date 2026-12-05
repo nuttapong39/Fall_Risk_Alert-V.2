@@ -29,3 +29,37 @@ if (!function_exists('nav_queue_counts')) {
     return $out;
   }
 }
+
+if (!function_exists('ckh_nav_groups')) {
+  /** กลุ่มเมนู: [key, หน้า, ไอคอน Lucide, ชื่อ, สีประจำโมดูล] — ใช้ทั้งเมนูข้างและหน้าหลัก */
+  function ckh_nav_groups(): array {
+    return [
+      'patient' => ['กลุ่มผู้ป่วย', [
+        ['accident','accident_queue_ui.php','car','พ.ร.บ.','#92400e'],
+        ['fracture','fracture_queue_ui.php','bone','พลัดตกหกล้ม','#059669'],
+        ['patient','patient.php','brain','กลุ่มเสี่ยงจิตเวช','#dc2626'],
+        ['drug','drugitems01.php','pill','กลุ่มเสี่ยงยาอันตราย','#ea580c'],
+        ['sexual','sexual.php','shield-alert','ผู้ถูกกระทำรุนแรง','#db2777'],
+      ]],
+      'disease' => ['โรคติดต่อ', [
+        ['covid','covid_queue_ui.php','biohazard','Covid-19','#2563eb'],
+        ['dengue','dengue_queue_ui.php','thermometer','ไข้เลือดออก','#d97706'],
+        ['lepto','Leptospira.php','rat','เลปโตสไปโรสิส','#0f766e'],
+        ['scrub','scrubtyphus.php','bug','สครับไทฟัส','#15803d'],
+      ]],
+      'support' => ['เภสัชและแล็บ', [
+        ['pharm','pharm_lab_queue_ui.php','flask-conical','Lab วิกฤต','#4f46e5'],
+        ['lab_hemato','lab_hemato_queue_ui.php','droplet','Hematocrit','#9f1239'],
+        ['had','had_queue_ui.php','triangle-alert','HAD Alert','#0e7490'],
+        ['drugs_alert','drugs_alert.php','pill-bottle','Drug Alert','#65a30d'],
+      ]],
+      'settings' => ['ตั้งค่าระบบ', [
+        ['settings','settings.php','settings','ตั้งค่าทั่วไป'],
+        ['db_config','db_config_admin.php','database','ฐานข้อมูล'],
+        ['moph_keys','moph_keys_admin.php','key-round','MOPH Key และ Telegram'],
+        ['flex_editor','flex_editor.php','palette','ข้อความ LINE'],
+        ['about','about.php','info','เกี่ยวกับระบบ'],
+      ]],
+    ];
+  }
+}
