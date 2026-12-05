@@ -83,7 +83,7 @@ function to_utf8_dq($s){
 }
 
 if (!defined('DRUG_UI_ACTION_TOKEN')) {
-  define('DRUG_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/drugitems01.php' . php_uname() . date('Y-m-d')));
+  define('DRUG_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 // ─── Page variables ───────────────────────────────────────────────────────────

@@ -77,8 +77,7 @@ require_once __DIR__ . '/flex_accident.php';
 
 /* ===================== Token (same seed as UI) ===================== */
 if (!defined('ACCIDENT_UI_ACTION_TOKEN')) {
-  $uiFile = __DIR__ . DIRECTORY_SEPARATOR . 'accident_queue_ui.php';
-  define('ACCIDENT_UI_ACTION_TOKEN', hash('sha256', $uiFile . php_uname() . date('Y-m-d')));
+  define('ACCIDENT_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 if (!isset($_POST['token']) || $_POST['token'] !== ACCIDENT_UI_ACTION_TOKEN) {
   http_response_code(403); exit('Forbidden');

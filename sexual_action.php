@@ -10,6 +10,8 @@
  *   clear_error     — Bulk: ล้าง last_error                           (ต้องมี token)
  *   send (legacy)   — AJAX: ส่งด้วย VN ตรงจาก HOSxP (backwards compat)
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_sexual.php';
@@ -24,7 +26,7 @@ if (!defined('SEXUAL_SECRET_KEY')) define('SEXUAL_SECRET_KEY', defined('MOPH_SEC
 
 /* ── UI Token (ต้องตรงกับ sexual.php) ───────────────────────── */
 if (!defined('SEXUAL_UI_TOKEN')) {
-  define('SEXUAL_UI_TOKEN', hash('sha256', __DIR__ . '/sexual.php' . php_uname() . date('Y-m-d')));
+  define('SEXUAL_UI_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ── Logging ─────────────────────────────────────────────────── */

@@ -155,28 +155,25 @@ Windows quirks ของระบบอัปเดต (`task/update.bat`/`updat
 XAMPP ค้างวันที่ตั้งแต่ติดตั้ง ทำให้ root cert ใหม่ๆ (เช่นของ MOPHAlert) ขาดหายไป จน HTTPS
 ทุกทางจาก PHP/cURL พังด้วย "unable to get local issuer certificate"
 
-## 7. Known Gaps / Security Backlog
+## 7. Security — สิ่งที่ต้องรักษาไว้ และงานค้าง
 
-ยืนยันสถานะกับโค้ดจริงแล้ว ณ วันที่เขียนเอกสารนี้ — **เป็นของที่รู้อยู่แล้วและตั้งใจเลื่อน
-แก้ ไม่ใช่บั๊กใหม่ที่ต้องรีบแก้เองทันทีโดยไม่ถามก่อน**:
+กติกาที่โค้ดต้องรักษา:
+- ทุกหน้า/ทุก action require `auth_guard.php` · worker ที่ส่ง LINE require `worker_guard.php`
+  (CLI ผ่านเลย, เว็บต้อง login + กดยืนยัน) · สคริปต์ CLI ล้วนต้องปฏิเสธการเปิดผ่านเว็บ
+- CSRF token = `UI_ACTION_TOKEN` สุ่มต่อ session (กำหนดใน `auth_guard.php`) ห้ามตั้งค่าคงที่
+  · action ที่ไม่ตรวจ token (import/ส่งรายตัว) พึ่ง cookie `SameSite=Lax` จาก `session_boot.php`
+- เริ่ม session ผ่าน `session_boot.php` เท่านั้น
+- `register.php` เปิดโดยไม่ login เฉพาะตอนยังไม่มีบัญชีเลย
+- `pharm_lab_report.php` เปิดโดยไม่ login ได้เฉพาะลิงก์ที่เซ็นด้วย `app_secret()` อายุ 30 วัน
+- `.htaccess` ที่ root ปิดการเปิด `secrets/`, `logs/`, สคริปต์และไฟล์ภายในผ่านเว็บ
+  (ต้องใช้ `AllowOverride All` + mod_rewrite ซึ่งเป็นค่าปกติของ XAMPP) · `../_backup/` ถูกปิดโดย
+  `db_migrate.php`
+- ห้ามฝัง credential ในโค้ด — อ่านจาก `secrets/` เท่านั้น
 
-1. **`cron_covid_queue.php` ไม่มี auth เลย** — เปิด URL เปล่าก็ยิง Flex จริงได้ ดึง HOSxP
-   ได้ ไม่ต้อง login
-2. **`*_action.php`/`*_queue_action.php` เกือบทุกโมดูลไม่มี auth** — `auth_guard` ถูก
-   คอมเมนต์ปิดไว้ (ยกเว้น `module_filter_action.php`, `system_update_action.php` ที่เปิด
-   อยู่) และบาง action (`import_hosxp`, `send_queue_item` ใน dengue/lepto/scrub) execute
-   ก่อนถึงจุดเช็ค token ด้วยซ้ำ — ทำให้ยิง Flex จริง/ดึง HOSxP ได้แม้ไม่มี token
-3. **`flex_preview.php` หลุด PHI คนไข้จริง** — `fracture_flex_preview.php`,
-   `patient_flex_preview.php`, `pharm_flex_preview.php` ไม่มี auth เลย เดา `?id=` ก็เห็น
-   HN/ชื่อ/ที่อยู่/เบอร์/การวินิจฉัยจริง (`patient` = โมดูลจิตเวช) — `had`/`lab_hemato`
-   แก้แล้วใน commit `3ea3687`
-4. **`server.php` ฝัง DB credential จริงในโค้ด** — `root`/`comsci`/`192.168.1.249` (ของจริง
-   ไม่ผ่าน `secrets/`)
-5. **`register.php` เปิดสมัครสมาชิกได้เอง ไม่มี invite/approve** — ใครก็เข้าไปสร้าง login
-   ได้
-6. **CSRF token เป็นค่า static ทั้งระบบ** — `UI_ACTION_TOKEN` = `'change-me-very-secret'`
-   ตรงๆ ใน `config.php` ไม่ผูก session ส่วน token รายโมดูล (เช่น
-   `ACCIDENT_UI_ACTION_TOKEN`) ก็แค่ hash คงที่ต่อวัน ไม่ผูก session เหมือนกัน
+งานค้าง (ต้องทำโดยผู้ดูแลระบบ ไม่ใช่แก้โค้ด):
+- รหัสฐานข้อมูลที่เคยฝังใน `server.php` ยังอยู่ใน git history ของ repo สาธารณะ — ต้องเปลี่ยนรหัส
+- คีย์/รหัสใน `secrets/` เคยเปิดอ่านผ่านเว็บได้ก่อนมี `.htaccess` — ควรออกคีย์ใหม่ถ้าเครื่อง
+  เข้าถึงได้จากนอกกลุ่มผู้ดูแล
 
 ## 8. Checklist ก่อนเพิ่ม Alert Module ใหม่
 

@@ -1,4 +1,6 @@
 <?php
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/covid_lib.php';
 require_once ('index1.html');

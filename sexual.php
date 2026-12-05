@@ -17,7 +17,7 @@ date_default_timezone_set('Asia/Bangkok');
 
 /* ── UI Action Token ─────────────────────────────────────────── */
 if (!defined('SEXUAL_UI_TOKEN')) {
-  define('SEXUAL_UI_TOKEN', hash('sha256', __DIR__ . '/sexual.php' . php_uname() . date('Y-m-d')));
+  define('SEXUAL_UI_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ── Filters ─────────────────────────────────────────────────── */

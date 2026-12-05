@@ -56,7 +56,7 @@ if (!function_exists('to_utf8')) {
 }
 
 if (!defined('COVID_UI_ACTION_TOKEN')) {
-  define('COVID_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/covid_queue_ui.php' . php_uname() . date('Y-m-d')));
+  define('COVID_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Flash message ---------- */

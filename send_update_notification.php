@@ -8,6 +8,9 @@
  * best-effort เสมอ: ถ้าไม่ได้ตั้งค่าคีย์ / ส่งไม่สำเร็จ ก็แค่ log ไว้ ไม่ทำให้ exit code ผิดพลาด
  * (ตอนที่สคริปต์นี้รัน แปลว่าอัปเดตไฟล์เสร็จสมบูรณ์แล้ว — แค่แจ้งเตือนไม่สำเร็จไม่ควรทำให้ดูเหมือนอัปเดตพัง)
  */
+// สคริปต์นี้ส่ง/ดึงข้อมูลจริง รันได้จาก CLI เท่านั้น
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only
+"); }
 define('CONFIG_SKIP_DB', true);   // ไม่ต้องต่อ MedAlert_DB สำหรับแค่ส่งแจ้งเตือน
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/telegram_lib.php';

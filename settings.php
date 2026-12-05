@@ -311,28 +311,44 @@ input[type="color"].ic-color-native {
 }
 .ic-preview-item .msi { font-size: 2rem !important; transition: color .25s; }
 .ic-preview-item span:last-child { font-size: .65rem; color: var(--muted); }
+/* ===== ปรับให้เข้าชุดกับโครงหน้าใหม่ ===== */
+.settings-section { border-radius:12px; margin-bottom:14px; }
+.settings-section-head { border-bottom:0; padding:18px 20px 0; }
+.settings-section-body { padding:12px 20px 20px; }
+.settings-section-body .btn-success { background:var(--blue); border-color:var(--blue); }
+html[data-theme="dark"] .settings-section-body .btn-success { color:#0f172a; }
+.fontsize-grid { gap:8px; }
+.fontsize-btn { flex-direction:row; min-width:0; padding:8px 16px; border-width:1px; border-radius:10px; min-height:44px; }
+.fontsize-btn .fs-preview { font-size:1.1rem !important; }
+.fontsize-btn .fs-label { color:inherit; font-size:.84rem; }
+.fontsize-btn .fs-check { display:none !important; }
+.fontsize-btn.active { box-shadow:0 0 0 1px var(--blue); }
+.theme-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+@media (max-width: 575.98px) { .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.theme-card { border-width:1px; border-radius:10px; }
+.theme-card.active { box-shadow:0 0 0 2px var(--blue); }
+.theme-label { padding:6px 10px 8px; }
+.theme-desc { display:none; }
+.selected-bar { margin-top:12px; padding:8px 12px; }
+.ic-color-row, .ic-presets { margin-bottom:12px; }
+.ic-preset { width:28px; height:28px; }
+.ic-preview-strip { padding:10px 14px; gap:16px; }
+.ic-preview-item .msi { font-size:1.4rem !important; }
 </style>
 CSS;
 
 require_once __DIR__ . '/partials/header.php';
 ?>
 
-<!-- Page header -->
-<div class="page-header">
-  <div>
-    <h1 class="q-h1"><span class="q-tile"><?= ic('settings', 22) ?></span>ตั้งค่าระบบ</h1>
-    <p style="margin:4px 0 0; font-size:.88rem; color:var(--muted)">
-      ปรับแต่งธีม ขนาดตัวอักษร และการแสดงผลของระบบ
-    </p>
-  </div>
-</div>
+<?php require_once __DIR__ . '/partials/settings_tabs.php';
+settings_head('settings', 'ชื่อโรงพยาบาล การแสดงผล และเวอร์ชันระบบ',
+  '<a class="btn btn-outline-secondary btn-sm" href="register.php">' . ic('users', 15) . ' เพิ่มบัญชีผู้ใช้</a>'); ?>
 
+<div class="set-grid">
+<div>
 <!-- ========== HOSPITAL NAME (server-saved) ========== -->
 <div class="settings-section">
   <div class="settings-section-head">
-    <div class="settings-section-icon" style="background:linear-gradient(135deg,#10b981,#059669)">
-      <span class="msi">local_hospital</span>
-    </div>
     <div>
       <div class="settings-section-title">ชื่อโรงพยาบาล</div>
       <div class="settings-section-desc">แสดงที่แถบ sidebar และหน้า login · บันทึกที่ server มีผลทุกเครื่อง</div>
@@ -374,12 +390,57 @@ require_once __DIR__ . '/partials/header.php';
   </div>
 </div>
 
+<!-- ========== VERSION / UPDATE ========== -->
+<div class="settings-section">
+  <div class="settings-section-head">
+    <div>
+      <div class="settings-section-title">เวอร์ชันระบบ</div>
+      <div class="settings-section-desc">ตรวจสอบและอัปเดตเวอร์ชันจาก GitHub — สำรองไฟล์ทั้งหมดอัตโนมัติก่อนอัปเดตทุกครั้ง</div>
+    </div>
+  </div>
+  <div class="settings-section-body">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <div>
+        <div style="font-size:.78rem; color:var(--muted)">เวอร์ชันปัจจุบัน</div>
+        <div style="font-size:1.15rem; font-weight:700"><?= htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '0.0.0') ?></div>
+      </div>
+      <button type="button" class="btn btn-outline-primary btn-sm" id="verCheckBtn" onclick="verCheck()">
+        <span class="msi me-1">refresh</span>ตรวจสอบอัปเดต
+      </button>
+      <span id="verCheckResult" class="small text-muted"></span>
+    </div>
+
+    <div id="verUpdateBox" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border)">
+      <div class="alert alert-info py-2 d-flex align-items-start gap-2" style="border-radius:10px; font-size:.85rem">
+        <span class="msi" style="font-size:1rem">info</span>
+        <span>ระบบจะสำรองไฟล์ทั้งหมดไว้ก่อนเสมอ และ<b>ไม่แตะไฟล์ตั้งค่า/ข้อมูลของ รพ.</b> (secrets/, logs/) — ระหว่างอัปเดตห้ามปิดเครื่อง server</span>
+      </div>
+      <label class="form-label fw-semibold" style="font-size:.85rem">พิมพ์ <code>UPDATE</code> เพื่อยืนยัน</label>
+      <div class="d-flex gap-2 flex-wrap">
+        <input type="text" id="verConfirmText" class="form-control" style="max-width:200px" placeholder="UPDATE" autocomplete="off">
+        <button type="button" class="btn btn-danger" id="verRunBtn" onclick="verRun()">
+          <span class="msi me-1">system_update_alt</span>อัปเดตตอนนี้
+        </button>
+      </div>
+      <div id="verRunResult" class="small mt-2"></div>
+      <!-- display คุมที่ div ชั้นนอก เพราะ .alert+.d-flex ของ Bootstrap เป็น display:flex !important
+           ซึ่งจะชนะ style="display:none" ที่เขียน inline บน element เดียวกัน -->
+      <div id="verRunningBox" style="display:none; margin-top:12px">
+        <div class="alert alert-warning py-2 d-flex align-items-start gap-2" style="border-radius:10px; font-size:.85rem; margin-bottom:0">
+          <span class="msi" style="font-size:1rem">terminal</span>
+          <span>กำลังอัปเดต — ดูความคืบหน้าได้ที่หน้าต่าง <b>Terminal</b> ที่เปิดขึ้นบนเครื่อง server
+                (ห้ามปิดหน้าต่างจนกว่าจะขึ้นว่าเสร็จ) เมื่ออัปเดตเสร็จ หน้านี้จะรีเฟรชให้อัตโนมัติ</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+<div>
 <!-- ========== FONT SIZE ========== -->
 <div class="settings-section">
   <div class="settings-section-head">
-    <div class="settings-section-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706)">
-      <span class="msi">format_size</span>
-    </div>
     <div>
       <div class="settings-section-title">ขนาดตัวอักษร</div>
       <div class="settings-section-desc">เลือกขนาดตัวอักษรที่เหมาะสมกับหน้าจอของคุณ</div>
@@ -424,9 +485,6 @@ require_once __DIR__ . '/partials/header.php';
 <!-- ========== THEME ========== -->
 <div class="settings-section">
   <div class="settings-section-head">
-    <div class="settings-section-icon" style="background:linear-gradient(135deg,#818cf8,#4f46e5)">
-      <span class="msi">palette</span>
-    </div>
     <div>
       <div class="settings-section-title">ธีมระบบ</div>
       <div class="settings-section-desc">เลือกธีมสีที่ต้องการสำหรับการแสดงผลระบบ</div>
@@ -559,9 +617,6 @@ require_once __DIR__ . '/partials/header.php';
 <!-- ========== ICON COLOR ========== -->
 <div class="settings-section">
   <div class="settings-section-head">
-    <div class="settings-section-icon" style="background:linear-gradient(135deg,#f43f5e,#ec4899)">
-      <span class="msi">format_color_fill</span>
-    </div>
     <div>
       <div class="settings-section-title">สีไอคอนระบบ</div>
       <div class="settings-section-desc">กำหนดสีของไอคอนทั้งระบบตามต้องการ · เลือก RGB ได้โดยตรง</div>
@@ -609,54 +664,9 @@ require_once __DIR__ . '/partials/header.php';
   </div>
 </div>
 
-<!-- ========== VERSION / UPDATE ========== -->
-<div class="settings-section">
-  <div class="settings-section-head">
-    <div class="settings-section-icon" style="background:linear-gradient(135deg,#0891b2,#0e7490)">
-      <span class="msi">cloud_sync</span>
-    </div>
-    <div>
-      <div class="settings-section-title">เวอร์ชันระบบ</div>
-      <div class="settings-section-desc">ตรวจสอบและอัปเดตเวอร์ชันจาก GitHub — สำรองไฟล์ทั้งหมดอัตโนมัติก่อนอัปเดตทุกครั้ง</div>
-    </div>
-  </div>
-  <div class="settings-section-body">
-    <div class="d-flex align-items-center gap-3 flex-wrap">
-      <div>
-        <div style="font-size:.78rem; color:var(--muted)">เวอร์ชันปัจจุบัน</div>
-        <div style="font-size:1.15rem; font-weight:700"><?= htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '0.0.0') ?></div>
-      </div>
-      <button type="button" class="btn btn-outline-primary btn-sm" id="verCheckBtn" onclick="verCheck()">
-        <span class="msi me-1">refresh</span>ตรวจสอบอัปเดต
-      </button>
-      <span id="verCheckResult" class="small text-muted"></span>
-    </div>
-
-    <div id="verUpdateBox" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border)">
-      <div class="alert alert-info py-2 d-flex align-items-start gap-2" style="border-radius:10px; font-size:.85rem">
-        <span class="msi" style="font-size:1rem">info</span>
-        <span>ระบบจะสำรองไฟล์ทั้งหมดไว้ก่อนเสมอ และ<b>ไม่แตะไฟล์ตั้งค่า/ข้อมูลของ รพ.</b> (secrets/, logs/) — ระหว่างอัปเดตห้ามปิดเครื่อง server</span>
-      </div>
-      <label class="form-label fw-semibold" style="font-size:.85rem">พิมพ์ <code>UPDATE</code> เพื่อยืนยัน</label>
-      <div class="d-flex gap-2 flex-wrap">
-        <input type="text" id="verConfirmText" class="form-control" style="max-width:200px" placeholder="UPDATE" autocomplete="off">
-        <button type="button" class="btn btn-danger" id="verRunBtn" onclick="verRun()">
-          <span class="msi me-1">system_update_alt</span>อัปเดตตอนนี้
-        </button>
-      </div>
-      <div id="verRunResult" class="small mt-2"></div>
-      <!-- display คุมที่ div ชั้นนอก เพราะ .alert+.d-flex ของ Bootstrap เป็น display:flex !important
-           ซึ่งจะชนะ style="display:none" ที่เขียน inline บน element เดียวกัน -->
-      <div id="verRunningBox" style="display:none; margin-top:12px">
-        <div class="alert alert-warning py-2 d-flex align-items-start gap-2" style="border-radius:10px; font-size:.85rem; margin-bottom:0">
-          <span class="msi" style="font-size:1rem">terminal</span>
-          <span>กำลังอัปเดต — ดูความคืบหน้าได้ที่หน้าต่าง <b>Terminal</b> ที่เปิดขึ้นบนเครื่อง server
-                (ห้ามปิดหน้าต่างจนกว่าจะขึ้นว่าเสร็จ) เมื่ออัปเดตเสร็จ หน้านี้จะรีเฟรชให้อัตโนมัติ</span>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
+</div>
+
 <script>
 (function () {
   const VER_TOKEN = <?= json_encode(defined('UI_ACTION_TOKEN') ? UI_ACTION_TOKEN : '') ?>;

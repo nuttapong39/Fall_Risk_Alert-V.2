@@ -7,6 +7,8 @@
  *   action=clear_error  : ล้างข้อความ error
  * 3 ตัวหลังต้องมี token + ids[] แล้ว redirect กลับ UI พร้อม ?msg=
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';          // ← ต้องมาก่อน define คีย์เสมอ (ดู skill medalert-workers)
 date_default_timezone_set('Asia/Bangkok');
 mb_internal_encoding('UTF-8');
@@ -83,8 +85,7 @@ if ($action === 'import_hosxp') {
 
 /* ══ Token (seed เดียวกับหน้า UI) ═══════════════════════════════════════════ */
 if (!defined('LAB_HEMATO_UI_ACTION_TOKEN')) {
-  $uiFile = __DIR__ . DIRECTORY_SEPARATOR . 'lab_hemato_queue_ui.php';
-  define('LAB_HEMATO_UI_ACTION_TOKEN', hash('sha256', $uiFile . php_uname() . date('Y-m-d')));
+  define('LAB_HEMATO_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 if (!isset($_POST['token']) || $_POST['token'] !== LAB_HEMATO_UI_ACTION_TOKEN) {
   http_response_code(403); exit('Forbidden');

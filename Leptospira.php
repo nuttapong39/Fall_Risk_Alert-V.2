@@ -19,7 +19,7 @@ date_default_timezone_set('Asia/Bangkok');
 
 /* ── UI Action Token ─────────────────────────────────────────── */
 if (!defined('LEPTO_Q_UI_TOKEN')) {
-  define('LEPTO_Q_UI_TOKEN', hash('sha256', __DIR__ . '/Leptospira.php' . php_uname() . date('Y-m-d')));
+  define('LEPTO_Q_UI_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ── Filters ─────────────────────────────────────────────────── */

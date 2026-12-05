@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * pharm_flex_preview.php
  * หน้าแสดงตัวอย่าง Flex message สำหรับเภสัชกร (Pharm Lab Alert)
@@ -8,6 +8,8 @@
  *
  * ใช้ HTML/CSS mock ของ Flex bubble บนมือถือ เพื่อให้เภสัชตรวจรูปแบบก่อนส่งจริง
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_pharm.php';
 

@@ -33,7 +33,7 @@ $status = $_GET['status'] ?? 'all';
 $icode  = isset($_GET['icode']) ? trim($_GET['icode']) : '';
 
 if (!defined('DRUGS_ALERT_UI_ACTION_TOKEN')) {
-  define('DRUGS_ALERT_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/drugs_alert.php' . php_uname() . date('Y-m-d')));
+  define('DRUGS_ALERT_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Query ---------- */

@@ -30,7 +30,7 @@ $EXTRA_HEAD = <<<'CSS'
 .about-tabs .nav-link .msi { font-size: 1.1rem; vertical-align: -3px; margin-right: 5px }
 .about-tabs .nav-link.active { color: var(--blue); border-bottom-color: var(--blue); background: none }
 .about-frame-wrap { border: 1px solid var(--card-border); border-radius: 12px; overflow: hidden; background: #fff; }
-.about-frame { width: 100%; height: calc(100vh - 250px); min-height: 520px; border: 0; display: block; }
+.about-frame { width: 100%; height: calc(100vh - 300px); min-height: 520px; border: 0; display: block; }
 .about-openlink { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: 5px; }
 .about-openlink a { color: var(--blue); font-weight: 600 }
 </style>
@@ -39,12 +39,8 @@ CSS;
 require_once __DIR__ . '/partials/header.php';
 ?>
 
-<div class="page-header">
-  <h1 class="q-h1"><span class="q-tile"><?= ic('info', 22) ?></span><?= htmlspecialchars($PAGE_TITLE) ?></h1>
-  <p style="margin:4px 0 0; font-size:.88rem; color:var(--muted)">
-    สิ่งที่เปลี่ยนในแต่ละรุ่น พร้อมคู่มือติดตั้งและอัปเดตระบบ MedAlert
-  </p>
-</div>
+<?php require_once __DIR__ . '/partials/settings_tabs.php';
+settings_head('about', 'สิ่งที่เปลี่ยนในแต่ละรุ่น พร้อมคู่มือติดตั้งและอัปเดต · เวอร์ชัน ' . htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '')); ?>
 
 <ul class="nav about-tabs mb-3" id="aboutTab" role="tablist">
   <li class="nav-item" role="presentation">
@@ -102,6 +98,14 @@ require_once __DIR__ . '/partials/header.php';
     </div>
   </div>
 </div>
+
+<script>
+// หน้าเอกสารในกรอบเลือกธีมตามเครื่อง — บังคับให้ตรงกับธีมของแอป (ไฟล์อยู่ origin เดียวกัน)
+document.querySelectorAll('.about-frame').forEach(f => {
+  const sync = () => { try { f.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'; } catch (e) {} };
+  f.addEventListener('load', sync); sync();
+});
+</script>
 
 <?php
 /* เปิดหน้านี้ = ถือว่าอ่าน release note แล้ว → จำเวอร์ชันใหม่สุดไว้ แล้วซ่อน badge ทันที

@@ -98,6 +98,11 @@ if (!function_exists('ensure_missing_columns')) {
 
 /* ── CLI entrypoint: `php db_migrate.php` — อ่าน secrets/db_config.json เอง ── */
 if (PHP_SAPI === 'cli' && realpath($argv[0] ?? '') === __FILE__) {
+  // ตัวอัปเดตเรียกไฟล์นี้หลังคัดลอกโค้ดใหม่ — ใช้จังหวะนี้ปิดไม่ให้เปิดโฟลเดอร์สำเนา (../_backup) ผ่านเว็บ
+  $backupDir = dirname(__DIR__) . '/_backup';
+  if (is_dir($backupDir) && !is_file($backupDir . '/.htaccess')) {
+    @file_put_contents($backupDir . '/.htaccess', "Require all denied\n");
+  }
   $cfgFile = __DIR__ . '/secrets/db_config.json';
   if (!is_readable($cfgFile)) {
     fwrite(STDERR, "ไม่พบ secrets/db_config.json — ยังไม่ได้ตั้งค่า DB ข้าม migration\n");

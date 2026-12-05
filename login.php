@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/config.php';
-if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__.'/session_boot.php';
+$hasUsers = (int)$dbcon->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
 
 $error         = '';
 $login_success = false;
@@ -18,6 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password_hash'])) {
+            session_regenerate_id(true);
+            unset($_SESSION['csrf']);
             $_SESSION['user_id']   = $user['id'];
             $_SESSION['username']  = $user['username'];
             $_SESSION['full_name'] = trim(($user['first_name'] ?? '').' '.($user['last_name'] ?? ''));
@@ -406,7 +409,7 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
 
     <div class="register-link">
       ยังไม่มีบัญชีผู้ใช้?
-      <a href="register.php">สมัครใช้งานระบบ</a>
+      <?php if ($hasUsers): ?>ติดต่อผู้ดูแลระบบให้เพิ่มบัญชี<?php else: ?><a href="register.php">สมัครใช้งานระบบ</a><?php endif; ?>
     </div>
 
     <div class="credit-divider"></div>

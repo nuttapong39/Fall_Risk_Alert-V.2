@@ -33,7 +33,7 @@ $status  = isset($_GET['status']) ? $_GET['status'] : 'all';
 $pttypes = isset($_GET['pttypes']) ? trim($_GET['pttypes']) : '';
 
 if (!defined('ACCIDENT_UI_ACTION_TOKEN')) {
-    define('ACCIDENT_UI_ACTION_TOKEN', hash('sha256', __FILE__ . php_uname() . date('Y-m-d')));
+    define('ACCIDENT_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 function to_utf8_acc($s) {

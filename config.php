@@ -34,11 +34,6 @@ require_once __DIR__ . '/release_notes_loader.php';
 // โหลด endpoint ของ MOPH Alert API จาก secrets/moph_endpoint.json → MOPH_API_URL
 require_once __DIR__ . '/moph_endpoint_loader.php';
 
-// สำหรับปุ่มใน UI (เปลี่ยนเป็นค่าเฉพาะของคุณ)
-if (!defined('UI_ACTION_TOKEN')) {
-  define('UI_ACTION_TOKEN', 'change-me-very-secret');
-}
-
 /* =========================================================
  *  Database Config — สอง datastore (ดู docs/adr/0001)
  *    - HOSxP      : แหล่งข้อมูลต้นทาง อ่านอย่างเดียว (MySQL V3 หรือ PostgreSQL XE4)

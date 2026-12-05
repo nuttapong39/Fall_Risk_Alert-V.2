@@ -46,7 +46,7 @@ $status = $_GET['status'] ?? 'all';
 $icode  = isset($_GET['icode']) ? trim($_GET['icode']) : '';
 
 if (!defined('HAD_UI_ACTION_TOKEN')) {
-  define('HAD_UI_ACTION_TOKEN', hash('sha256', __FILE__ . php_uname() . date('Y-m-d')));
+  define('HAD_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Query ---------- */

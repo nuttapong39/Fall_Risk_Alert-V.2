@@ -11,15 +11,16 @@
  * Actions (POST + JSON response):
  *   import_hosxp  — ดึงข้อมูลจาก HOSxP แล้ว upsert เข้า drug_queue (AJAX)
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 
 require_once __DIR__ . '/config.php';
-// require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/flex_drug.php';
 
 date_default_timezone_set('Asia/Bangkok');
 
 if (!defined('DRUG_UI_ACTION_TOKEN')) {
-  define('DRUG_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/drugitems01.php' . php_uname() . date('Y-m-d')));
+  define('DRUG_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 // ── MOPH ALERT config ────────────────────────────────────────────────────────

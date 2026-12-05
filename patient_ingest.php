@@ -28,9 +28,10 @@
  *   → ถ้าต้องการพฤติกรรม "ตั้งแต่ 2568-06-01 ถึงวันนี้" แบบเดิม ให้ใช้ backfill URL ด้านบน
  * ═══════════════════════════════════════════════════════════════════════
  */
+// รันจาก Task Scheduler (CLI) ไม่ต้อง login — เปิดผ่านเว็บต้อง login
+require_once __DIR__ . '/worker_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_patient.php';   // ไลบรารี Flex กลาง (ต้องมาก่อนฟังก์ชันในไฟล์นี้)
-// require_once __DIR__ . '/auth_guard.php';
 date_default_timezone_set('Asia/Bangkok');
 
 /* ==============================

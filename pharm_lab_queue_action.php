@@ -5,15 +5,16 @@
  *  - ใช้ buildPharmPayload() จาก flex_pharm.php
  *  - ไม่จำเป็นต้อง include pharm_lab.php อีกต่อไป (ตัด PHARM_LIB_ONLY workaround ออก)
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';
-// require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/flex_pharm.php';  // buildPharmPayload, extract_moph_message_id, row_to_utf8, ...
 
 date_default_timezone_set('Asia/Bangkok');
 
 /* ให้ action สร้าง PHARM_LAB_UI_ACTION_TOKEN แบบเดียวกับหน้า UI */
 if (!defined('PHARM_LAB_UI_ACTION_TOKEN')) {
-  define('PHARM_LAB_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/pharm_lab_queue_ui.php' . php_uname() . date('Y-m-d')));
+  define('PHARM_LAB_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('Method not allowed'); }

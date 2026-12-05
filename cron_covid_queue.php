@@ -2,6 +2,9 @@
 // cron_covid_queue.php
 // ใช้: php cron_covid_queue.php [--start=YYYY-MM-DD] [--end=YYYY-MM-DD] [--hosp=XXXXX] [--dry-run]
 
+// สคริปต์นี้ส่ง/ดึงข้อมูลจริง รันได้จาก CLI เท่านั้น
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only
+"); }
 require_once __DIR__ . '/config.php';
 
 // ---------- CLI args ----------

@@ -257,33 +257,14 @@ require_once __DIR__ . '/partials/header.php';
      PAGE CONTENT
 ═══════════════════════════════════════════════════ -->
 
-<!-- Page header -->
-<div class="page-header">
-  <div>
-    <h1 class="q-h1"><span class="q-tile"><?= ic('key-round', 22) ?></span>ตั้งค่า MOPH ALERT Keys</h1>
-    <div class="mt-1 d-flex align-items-center gap-2 flex-wrap"
-         style="font-size:.82rem; color:var(--muted)">
-      <span class="msi" style="font-size:1rem">schedule</span> อัปเดตล่าสุด:
-      <?php
-        if (is_readable($file)) {
-          $jm = json_decode(@file_get_contents($file), true);
-          echo htmlspecialchars($jm['_meta']['updated_at'] ?? '—');
-        } else { echo '(ยังไม่มีการตั้งค่า)'; }
-      ?>
-      &nbsp;|&nbsp;
-      <span class="info-chip">
-        <span class="msi" style="font-size:1rem">folder</span>
-        secrets/moph_keys.json
-      </span>
-    </div>
-  </div>
-  <div>
-    <a href="https://morpromt2f.moph.go.th" target="_blank" rel="noopener"
-       class="btn btn-outline-secondary btn-sm">
-      <span class="msi me-1">open_in_new</span>MOPH Portal
-    </a>
-  </div>
-</div>
+<?php require_once __DIR__ . '/partials/settings_tabs.php';
+$updatedAt = '(ยังไม่มีการตั้งค่า)';
+if (is_readable($file)) { $jm = json_decode(@file_get_contents($file), true); $updatedAt = $jm['_meta']['updated_at'] ?? '—'; }
+settings_head('moph_keys', 'คีย์ต่อโมดูล · ว่าง = ใช้ Default แล้วจึงใช้ค่าจาก config.php · อัปเดตล่าสุด ' . htmlspecialchars($updatedAt),
+  '<a href="https://morpromt2f.moph.go.th" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">' . ic('external-link', 15) . 'MOPH Portal</a>');
+$keyIcons = ['default'=>'key-round','covid'=>'biohazard','fracture'=>'bone','accident'=>'car','pharm_lab'=>'flask-conical','lab_hemato'=>'droplet',
+             'had'=>'triangle-alert','drug'=>'pill','dengue'=>'thermometer','patient'=>'brain','lepto'=>'rat','scrub'=>'bug','sexual'=>'shield-alert',
+             'drugs_alert'=>'pill','system_update'=>'refresh-cw']; ?>
 
 <!-- Flash messages -->
 <?php if ($flashMsg): ?>
@@ -304,17 +285,24 @@ require_once __DIR__ . '/partials/header.php';
   <input type="hidden" name="token"
          value="<?= htmlspecialchars(defined('UI_ACTION_TOKEN') ? UI_ACTION_TOKEN : '') ?>">
 
-  <div class="row g-3">
+  <div class="set-split">
 
-    <!-- LEFT: Key input cards -->
-    <div class="col-lg-8">
+    <!-- ซ้าย: รายการโมดูลและสถานะคีย์ -->
+    <div class="set-card set-list" aria-label="เลือกโมดูล">
+      <?php foreach (array_merge(['default'], ['covid','fracture','accident','pharm_lab','lab_hemato','had','drug','dengue','patient','lepto','scrub','sexual','drugs_alert','system_update']) as $k):
+        $own = !empty($current[$k]['client']); ?>
+      <button type="button" data-key="<?= $k ?>" aria-pressed="<?= $k === 'default' ? 'true' : 'false' ?>">
+        <span><?= ic($keyIcons[$k], 16) ?><?= htmlspecialchars(strip_tags($modules[$k]['label'])) ?></span>
+        <span class="set-badge <?= $own ? 'own' : 'def' ?>"><?= $own ? ($k === 'default' ? 'ตั้งค่าแล้ว' : 'คีย์เฉพาะ') : ($k === 'default' ? 'ว่าง' : 'ใช้ Default') ?></span>
+      </button>
+      <?php endforeach; ?>
+    </div>
+
+    <div style="min-width:0">
 
       <!-- ① Default keys -->
-      <div class="module-card mb-3">
+      <div class="module-card mb-3" data-pane="default">
         <div class="module-card-header">
-          <div class="module-icon" style="background:linear-gradient(<?= $modules['default']['grad'] ?>)">
-            <span class="msi"><?= $modules['default']['icon'] ?></span>
-          </div>
           <div>
             <div class="module-card-title"><?= $modules['default']['label'] ?></div>
             <div style="font-size:.75rem; color:var(--muted)">
@@ -359,8 +347,8 @@ require_once __DIR__ . '/partials/header.php';
         </div>
       </div>
 
-      <!-- ② Module keys (2×2 grid) -->
-      <div class="row g-3">
+      <!-- ② Module keys (แสดงทีละโมดูลตามที่เลือก) -->
+      <div>
         <?php
         $moduleKeys = ['covid','fracture','accident','pharm_lab','lab_hemato','had','drug','dengue','patient','lepto','scrub','sexual','drugs_alert','system_update'];
         $fieldMap   = [
@@ -384,13 +372,9 @@ require_once __DIR__ . '/partials/header.php';
           $f = $fieldMap[$mk];
           $hasCfg = !empty($current[$mk]['client']);
         ?>
-        <div class="col-md-6">
-          <div class="module-card h-100">
+        <div data-pane="<?= $mk ?>" hidden>
+          <div class="module-card">
             <div class="module-card-header">
-              <div class="module-icon"
-                   style="background:linear-gradient(<?= $m['grad'] ?>)">
-                <span class="msi"><?= $m['icon'] ?></span>
-              </div>
               <div>
                 <div class="module-card-title"><?= htmlspecialchars($m['label']) ?></div>
                 <div style="font-size:.72rem; color:var(--muted)">
@@ -433,9 +417,6 @@ require_once __DIR__ . '/partials/header.php';
       <!-- ③ Telegram (mirror patient alerts) -->
       <div class="module-card mt-3">
         <div class="module-card-header">
-          <div class="module-icon" style="background:linear-gradient(135deg,#22a7f0,#0088cc)">
-            <span class="msi">send</span>
-          </div>
           <div>
             <div class="module-card-title">Telegram แจ้งเตือน (mirror)</div>
             <div style="font-size:.75rem; color:var(--muted)">
@@ -474,12 +455,12 @@ require_once __DIR__ . '/partials/header.php';
             <span class="msi me-1">send</span>ทดสอบส่ง (Default)
           </button>
 
-          <div style="font-size:.78rem; color:var(--muted); margin-bottom:8px">
-            Chat ID แยกตาม feature (เว้นว่าง = ใช้ Default):
+          <div style="font-size:.78rem; color:var(--muted); margin-bottom:8px" id="tgChatHint">
+            Chat ID ของโมดูลที่เลือก (เว้นว่าง = ใช้ Default)
           </div>
           <div class="row g-2">
             <?php foreach ($moduleKeys as $mk): $m = $modules[$mk]; ?>
-            <div class="col-md-6">
+            <div class="col-md-8" data-chat="<?= $mk ?>" hidden>
               <label class="form-label" style="font-size:.78rem">
                 <span class="msi me-1" style="font-size:.9rem; color:<?= $m['color'] ?>"><?= $m['icon'] ?></span><?= htmlspecialchars($m['label']) ?>
               </label>
@@ -507,48 +488,13 @@ require_once __DIR__ . '/partials/header.php';
           <span class="msi me-1" id="toggleAllIcon">visibility</span>
           <span id="toggleAllText">แสดง Secret Keys</span>
         </button>
-        <a href="index.php" class="btn btn-outline-secondary ms-auto">
-          <span class="msi me-1">home</span>กลับหน้าหลัก
-        </a>
       </div>
 
-    </div><!-- /.col-lg-8 -->
 
-    <!-- RIGHT: info + status -->
-    <div class="col-lg-4">
 
-      <!-- Key status overview -->
-      <div class="card mb-3">
-        <div class="card-header d-flex align-items-center gap-2">
-          <span class="msi" style="color:var(--blue)">checklist</span>
-          สถานะคีย์ทั้งหมด
-        </div>
-        <div class="card-body">
-          <div class="key-overview">
-            <?php foreach ($modules as $mk => $m):
-              $hasCfg = !empty($current[$mk]['client']);
-            ?>
-            <div class="key-status-chip">
-              <div class="chip-icon"
-                   style="background:linear-gradient(<?= $m['grad'] ?>)">
-                <span class="msi" style="font-size:.85rem"><?= $m['icon'] ?></span>
-              </div>
-              <div>
-                <div style="font-size:.76rem; font-weight:600; line-height:1.2">
-                  <?= htmlspecialchars($mk === 'default' ? 'Default' :
-                      ($mk === 'pharm_lab' ? 'Pharm' :
-                      ($mk === 'drugs_alert' ? 'DrugAlert' :
-                      ($mk === 'system_update' ? 'Update' : ucfirst($mk))))) ?>
-                </div>
-                <div style="font-size:.7rem; color:<?= $hasCfg ? '#059669' : '#94a3b8' ?>">
-                  <?= $hasCfg ? 'ตั้งค่าแล้ว ✓' : 'ว่าง' ?>
-                </div>
-              </div>
-            </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </div>
+      <details class="set-card mt-3">
+        <summary style="font-weight:700">รายละเอียดทางเทคนิค (ลำดับการ Fallback · ชื่อค่าคงที่ · สถานะไฟล์)</summary>
+        <div class="pt-3">
 
       <!-- Fallback chain -->
       <div class="card mb-3">
@@ -648,13 +594,26 @@ require_once __DIR__ . '/partials/header.php';
         </div>
       </div>
 
-    </div><!-- /.col-lg-4 -->
-  </div><!-- /.row -->
+        </div>
+      </details>
+    </div>
+  </div><!-- /.set-split -->
 </form>
 
 <?php
 $EXTRA_FOOTER = <<<'JS'
 <script>
+// ── เลือกโมดูลจากรายการซ้าย (ทุกช่องยังอยู่ในฟอร์มเดียว บันทึกพร้อมกัน) ──
+document.querySelectorAll('.set-list button').forEach(btn => btn.addEventListener('click', () => {
+  const key = btn.dataset.key;
+  document.querySelectorAll('.set-list button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+  document.querySelectorAll('[data-pane]').forEach(el => el.hidden = el.dataset.pane !== key);
+  document.querySelectorAll('[data-chat]').forEach(el => el.hidden = el.dataset.chat !== key);
+  document.getElementById('tgChatHint').hidden = key === 'default';
+  document.getElementById('tgTestResult').style.display = 'none';
+}));
+document.getElementById('tgChatHint').hidden = true;
+
 // ── Toggle individual password field ─────────────────────────────────────────
 function togglePw(btn) {
   const inp  = btn.closest('.pw-wrap').querySelector('input');

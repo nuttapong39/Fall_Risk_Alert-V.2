@@ -96,6 +96,10 @@ _Avoid_: created_at, เวลาเข้าคิว, วันที่รั
 คำสั่ง SQL SELECT ที่ implement การอ่านข้อมูลจาก HOSxP ในขั้น Ingest ของ Alert Module หนึ่ง เป็นตัวแทนของ Condition ในรูป SQL มี provider เดียวต่อ module (รวมศูนย์ ไม่ copy ซ้ำหลายไฟล์) และเลือกภาษา SQL ตาม engine ของ HOSxP ที่เชื่อมอยู่ (MySQL V3 หรือ PostgreSQL XE4)
 _Avoid_: ingest query, select query, HOSxP query, source select
 
+**Case Trend**:
+แนวโน้มจำนวนรายการที่เข้าเกณฑ์ Condition ของ Alert Module หนึ่ง ตามช่วงเวลา นับจาก HOSxP ตามวันที่ทางคลินิก ไม่ใช่จาก Queue จึงไม่ขึ้นกับว่า Ingest หรือ Send ได้ทำงานในช่วงนั้นหรือไม่ หนึ่งหน่วยนับเท่ากับหนึ่ง Queue item ของโมดูลนั้น (เช่น HAD = ผู้ป่วย+ยา+วัน) ตัวเลขข้ามโมดูลจึงไม่นำมารวมหรือเทียบกันตรง ๆ
+_Avoid_: สถิติการส่ง, จำนวนแจ้งเตือน, ยอดคิว
+
 **Test**:
 Mode รัน Worker โดยแสดงผลเท่านั้น ไม่บันทึก Queue และไม่ส่ง Flex Message จริง (--dry-run flag)
 _Avoid_: dry run, preview, simulate, ทดสอบ

@@ -1,5 +1,8 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/flex_pharm.php';
+// เปิดได้เมื่อมาจากลิงก์ในการ์ด LINE ที่ลายเซ็นถูกต้อง หรือ login แล้ว
+if (!verify_report_signed_url($_GET)) require_once __DIR__ . '/auth_guard.php';
 /* สำคัญ: กันไม่ให้ main ingest+send block ใน pharm_lab.php ทำงานตอน include ผ่านหน้า report */
 if (!defined('PHARM_LIB_ONLY')) define('PHARM_LIB_ONLY', true);
 require_once __DIR__ . '/pharm_lab.php'; // มี send_via_moph_alert_pharm(), + helpers (ensure_utf8, row_to_utf8, th_date) ผ่าน flex_pharm.php

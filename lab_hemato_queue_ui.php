@@ -33,7 +33,7 @@ $code   = isset($_GET['code']) ? trim($_GET['code']) : '';
 
 /* token seed เดียวกับ action (วันเปลี่ยน = token เปลี่ยน → ต้อง refresh หน้า) */
 if (!defined('LAB_HEMATO_UI_ACTION_TOKEN')) {
-  define('LAB_HEMATO_UI_ACTION_TOKEN', hash('sha256', __FILE__ . php_uname() . date('Y-m-d')));
+  define('LAB_HEMATO_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Query ---------- */

@@ -182,7 +182,8 @@ $PAGE_TITLE = 'ตั้งค่าฐานข้อมูล';
 $PAGE_KEY   = 'db_config';
 $EXTRA_HEAD = <<<'HTML'
 <style>
-.driver-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.driver-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.driver-grid .driver-logo { display:none; }
 .driver-card { position:relative; cursor:pointer; border-radius:12px; border:2px solid var(--card-border);
   background:var(--card-bg); padding:16px 14px 14px; transition:border-color .15s, box-shadow .15s; user-select:none; }
 .driver-card:hover { border-color:var(--blue); }
@@ -231,18 +232,10 @@ require_once __DIR__ . '/partials/header.php';
 </div>
 <?php endif; ?>
 
-<div class="page-header">
-  <div>
-    <h1 class="q-h1"><span class="q-tile"><?= ic('database', 22) ?></span>ตั้งค่าฐานข้อมูล</h1>
-    <div class="mt-1 d-flex align-items-center gap-2 flex-wrap" style="font-size:.82rem; color:var(--muted)">
-      <span class="msi" style="font-size:1rem">schedule</span> อัปเดตล่าสุด:
-      <?php
-        if (is_readable($file)) { $j = json_decode(@file_get_contents($file), true); echo htmlspecialchars($j['_meta']['updated_at'] ?? '—'); }
-        else { echo '(ยังไม่มีการตั้งค่า)'; }
-      ?>
-    </div>
-  </div>
-</div>
+<?php require_once __DIR__ . '/partials/settings_tabs.php';
+$updatedAt = '(ยังไม่มีการตั้งค่า)';
+if (is_readable($file)) { $j = json_decode(@file_get_contents($file), true); $updatedAt = $j['_meta']['updated_at'] ?? '—'; }
+settings_head('db_config', 'HOSxP อ่านอย่างเดียว · MedAlert_DB เก็บคิวและผู้ใช้ · อัปเดตล่าสุด ' . htmlspecialchars($updatedAt)); ?>
 
 <?php if ($flashMsg): ?>
 <div class="alert alert-success d-flex align-items-center gap-2 mb-3" style="border-radius:10px; font-size:.9rem;">
@@ -264,12 +257,9 @@ require_once __DIR__ . '/partials/header.php';
 
     <!-- ══════════ HOSxP Source ══════════ -->
     <div class="col-lg-6">
-      <div class="card mb-3">
-        <div class="card-header d-flex align-items-center gap-2">
-          <span class="msi" style="color:var(--blue)">cloud_download</span> HOSxP Source
-          <span class="role-badge role-read ms-auto"><span class="msi" style="font-size:.9rem">visibility</span> อ่านอย่างเดียว</span>
-        </div>
-        <div class="card-body">
+      <div class="set-card h-100">
+          <h2>HOSxP (ต้นทาง) <span class="set-badge read">อ่านอย่างเดียว</span></h2>
+          <div class="set-desc">ระบบดึงข้อมูลด้วย SELECT เท่านั้น</div>
           <div class="driver-grid mb-3" id="hxDriverGrid">
             <label class="driver-card<?= $hx['driver']==='mysql'?' selected':'' ?>" id="hx-card-mysql">
               <input type="radio" name="hx_driver" value="mysql" <?= $hx['driver']==='mysql'?'checked':'' ?> onchange="onHxDriver('mysql')">
@@ -306,22 +296,14 @@ require_once __DIR__ . '/partials/header.php';
             <span class="msi me-1" id="hxTestIcon">network_check</span>ทดสอบการเชื่อมต่อ
           </button>
           <div class="test-result" id="hxTestResult"></div>
-        </div>
       </div>
     </div>
 
     <!-- ══════════ MedAlert_DB ══════════ -->
     <div class="col-lg-6">
-      <div class="card mb-3">
-        <div class="card-header d-flex align-items-center gap-2">
-          <span class="msi" style="color:#059669">save</span> MedAlert_DB
-          <span class="role-badge role-write"><span class="msi" style="font-size:.9rem">edit</span> อ่าน-เขียน</span>
-          <span class="role-badge role-lock ms-auto"><span class="msi" style="font-size:.9rem">lock</span> MySQL</span>
-        </div>
-        <div class="card-body">
-          <p style="font-size:.8rem; color:var(--muted); margin-bottom:12px">
-            ฐานข้อมูลของระบบ (users + Queue ทั้งหมด) — ต้องเป็น MySQL/MariaDB เท่านั้น (XAMPP, MAMP, MariaDB ก็ได้)
-          </p>
+      <div class="set-card h-100">
+          <h2>MedAlert_DB (ของระบบ) <span class="set-badge write">อ่านและเขียน</span></h2>
+          <div class="set-desc">เก็บผู้ใช้และคิวทั้งหมด · ต้องเป็น MySQL/MariaDB (XAMPP, MAMP, MariaDB ก็ได้)</div>
           <div class="row g-2">
             <div class="col-8"><label class="form-label fw-semibold">Host / IP</label>
               <input type="text" id="ma_host" name="ma_host" class="form-control" value="<?= htmlspecialchars($ma['host']) ?>" placeholder="เช่น 127.0.0.1" required></div>
@@ -341,17 +323,14 @@ require_once __DIR__ . '/partials/header.php';
             <span class="msi me-1" id="maTestIcon">network_check</span>ทดสอบการเชื่อมต่อ
           </button>
           <div class="test-result" id="maTestResult"></div>
-        </div>
       </div>
     </div>
   </div>
 
   <!-- ══════════ Setup / Save ══════════ -->
-  <div class="card mb-3">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="msi" style="color:var(--blue)">build</span> ติดตั้ง / บันทึก
-    </div>
-    <div class="card-body">
+  <div class="set-card">
+      <h2><?= $isFirstRun ? 'ตั้งค่าครั้งแรก' : 'ติดตั้ง / บันทึก' ?></h2>
+      <div class="set-desc">Setup สร้างฐานข้อมูลและตารางของระบบ · บันทึกค่าอย่างเดียวไม่แตะตาราง</div>
       <?php if ($isFirstRun): ?>
       <div class="row g-2 mb-3">
         <div class="col-md-4"><label class="form-label fw-semibold">Admin Username</label>
@@ -377,7 +356,6 @@ require_once __DIR__ . '/partials/header.php';
         <?php endif; ?>
       </div>
       <div class="test-result" id="setupResult"></div>
-    </div>
   </div>
 </form>
 

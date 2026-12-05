@@ -14,6 +14,8 @@
  * (แบบเดียวกับ pharm_lab.php / covid.php / drug_send.php ที่ไม่มีไฟล์ _ingest แยก)
  * จึงกดรันจากหน้าเว็บก็ได้ ให้ Task Scheduler เรียกก็ได้ ใช้โค้ดชุดเดียวกัน
  */
+// รันจาก Task Scheduler (CLI) ไม่ต้อง login — เปิดผ่านเว็บต้อง login
+require_once __DIR__ . '/worker_guard.php';
 require_once __DIR__ . '/config.php';          // ← ต้องมาก่อน define คีย์เสมอ
 require_once __DIR__ . '/flex_builders.php';
 require_once __DIR__ . '/covid_lib.php';       // row_to_utf8(), extract_moph_message_id()

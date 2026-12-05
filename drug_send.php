@@ -18,10 +18,11 @@
  *   --dry-run            ทดสอบโดยไม่ส่งจริง ไม่แก้ DB
  * ──────────────────────────────────────────────
  */
+// รันจาก Task Scheduler (CLI) ไม่ต้อง login — เปิดผ่านเว็บต้อง login
+require_once __DIR__ . '/worker_guard.php';
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_drug.php';
-// require_once __DIR__ . '/auth_guard.php';
 
 date_default_timezone_set('Asia/Bangkok');
 

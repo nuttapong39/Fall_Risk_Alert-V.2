@@ -24,7 +24,8 @@ if (!defined('PHARM_SYSTEM_NAME')) define('PHARM_SYSTEM_NAME', 'ระบบแ�
 
 // ----- Report Button Config (ควรตั้งค่าจริงใน config.php ของโปรดักชัน) -----
 if (!defined('PHARM_REPORT_URL_BASE')) define('PHARM_REPORT_URL_BASE', 'http://192.168.1.25:8080/HOSxLine/pharm_lab_report.php');
-if (!defined('PHARM_REPORT_SIGN_KEY')) define('PHARM_REPORT_SIGN_KEY', 'put_a_random_secret_here');
+require_once __DIR__ . '/app_secret.php';
+if (!defined('PHARM_REPORT_SIGN_KEY')) define('PHARM_REPORT_SIGN_KEY', app_secret());
 
 /* -------------------- Encoding helpers (guarded) -------------------- */
 require_once __DIR__ . '/flex_builders.php';  // buildPharmPayload (config-driven) — ตัวด้านล่างเป็น legacy
@@ -190,6 +191,17 @@ if (!function_exists('iconRow')) {
       "type"=>"box","layout"=>"baseline","spacing"=>"sm",
       "contents"=>[[ "type"=>"text","text"=>$text,"wrap"=>true,"size"=>"sm","color"=>"#1F2937" ]]
     ];
+  }
+}
+
+if (!function_exists('verify_report_signed_url')) {
+  /** ตรวจลายเซ็นของลิงก์ที่ build_report_signed_url() สร้าง — หมดอายุใน 30 วัน */
+  function verify_report_signed_url(array $q, int $maxAge = 2592000): bool {
+    if (PHARM_REPORT_SIGN_KEY === '') return false;
+    foreach (['id','hn','lab','ts','sig'] as $k) if (!isset($q[$k]) || !is_string($q[$k])) return false;
+    $payload = http_build_query(['id'=>$q['id'],'hn'=>$q['hn'],'lab'=>$q['lab'],'ts'=>$q['ts']], '', '&', PHP_QUERY_RFC3986);
+    return hash_equals(hash_hmac('sha256', $payload, PHARM_REPORT_SIGN_KEY), $q['sig'])
+        && time() - (int)$q['ts'] <= $maxAge;
   }
 }
 

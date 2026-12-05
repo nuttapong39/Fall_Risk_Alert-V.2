@@ -1,7 +1,10 @@
 <?php
 // register.php
-session_start();
+require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/config.php';
+// สมัครได้เองเฉพาะบัญชีแรกของระบบ หลังจากนั้นต้องให้ผู้ที่ login แล้วเป็นคนเพิ่ม
+$isFirstUser = (int)$dbcon->query('SELECT COUNT(*) FROM users')->fetchColumn() === 0;
+if (!$isFirstUser) require_once __DIR__ . '/auth_guard.php';
 date_default_timezone_set('Asia/Bangkok');
 
 $error = '';
@@ -15,7 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $last_name  = trim($_POST['last_name'] ?? '');
     $position   = trim($_POST['position_name'] ?? '');
 
-    if ($username==='' || $password==='' || $password2==='' || $first_name==='' || $last_name==='') {
+    if (!$isFirstUser && !hash_equals(UI_ACTION_TOKEN, (string)($_POST['token'] ?? ''))) {
+        $error = 'หน้าหมดอายุ กรุณาโหลดใหม่แล้วลองอีกครั้ง';
+    } elseif ($username==='' || $password==='' || $password2==='' || $first_name==='' || $last_name==='') {
         $error = 'กรุณากรอกข้อมูลให้ครบถ้วน';
     } elseif ($password !== $password2) {
         $error = 'รหัสผ่านทั้งสองช่องไม่ตรงกัน';
@@ -38,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               ':l'=>$last_name,
               ':pos'=>$position ?: null,
             ]);
-            $success = 'สมัครใช้งานสำเร็จ สามารถเข้าสู่ระบบได้แล้ว';
+            $success = $isFirstUser ? 'สมัครใช้งานสำเร็จ สามารถเข้าสู่ระบบได้แล้ว' : 'เพิ่มบัญชีผู้ใช้เรียบร้อย';
         }
     }
 }
@@ -47,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>สมัครใช้งาน | Fall Risk Alert</title>
+<title><?= $isFirstUser ? 'สมัครใช้งาน' : 'เพิ่มบัญชีผู้ใช้' ?> | Fall Risk Alert</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -140,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 <div class="card">
-  <h2>สมัครใช้งานระบบ Fall Risk Alert</h2>
+  <h2><?= $isFirstUser ? 'สมัครใช้งานระบบ Fall Risk Alert' : 'เพิ่มบัญชีผู้ใช้' ?></h2>
   <div class="subtitle">สำหรับเจ้าหน้าที่ที่ดูแลผู้ป่วยกระดูกหัก / พลัดตกหกล้ม</div>
 
   <?php if($error): ?>
@@ -150,6 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <?php endif; ?>
 
   <form method="post" autocomplete="off">
+    <?php if (!$isFirstUser): ?><input type="hidden" name="token" value="<?= htmlspecialchars(UI_ACTION_TOKEN) ?>"><?php endif; ?>
     <div class="field">
       <label for="username">ชื่อผู้ใช้ (Username)</label>
       <input type="text" id="username" name="username"
@@ -186,11 +192,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              value="<?=htmlspecialchars($_POST['position_name'] ?? '')?>">
     </div>
 
-    <button class="btn-primary" type="submit">สมัครใช้งาน</button>
+    <button class="btn-primary" type="submit"><?= $isFirstUser ? 'สมัครใช้งาน' : 'เพิ่มบัญชี' ?></button>
   </form>
 
   <div class="link-back">
-    มีบัญชีอยู่แล้ว? <a href="login.php">กลับไปหน้าเข้าสู่ระบบ</a>
+    <?php if ($isFirstUser): ?>มีบัญชีอยู่แล้ว? <a href="login.php">กลับไปหน้าเข้าสู่ระบบ</a><?php else: ?><a href="settings.php">กลับไปหน้าตั้งค่า</a><?php endif; ?>
   </div>
 </div>
 </body>

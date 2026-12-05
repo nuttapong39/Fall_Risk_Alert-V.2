@@ -8,13 +8,15 @@
  * POST action=clear_error     token ids[]            → ล้าง error (redirect)
  * POST action=send_queue_item token id               → ส่งรายการเดี่ยว (JSON)
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_disease.php';
 date_default_timezone_set('Asia/Bangkok');
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-define('DENGUE_Q_UI_TOKEN',  hash('sha256', __DIR__ . '/dengue_queue_ui.php' . php_uname() . date('Y-m-d')));
+define('DENGUE_Q_UI_TOKEN',  UI_ACTION_TOKEN);
 
 if (!defined('MOPH_TIMEOUT'))         define('MOPH_TIMEOUT',         30);
 if (!defined('DENGUE_CLIENT_KEY'))    define('DENGUE_CLIENT_KEY',    defined('MOPH_CLIENT_KEY') ? MOPH_CLIENT_KEY : '');

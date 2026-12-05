@@ -22,6 +22,8 @@
  * ปัจจุบัน) — ไม่ลบแถวเดิมใน queue แค่ไม่ส่งซ้ำ ถ้าอยากส่งแถวนั้นจริงๆ ใช้ปุ่ม "ส่งซ้ำทันที"
  * แบบเลือกเองในหน้า queue UI (ไม่ผ่านเงื่อนไข icode นี้)
  */
+// รันจาก Task Scheduler (CLI) ไม่ต้อง login — เปิดผ่านเว็บต้อง login
+require_once __DIR__ . '/worker_guard.php';
 require_once __DIR__ . '/config.php';          // ← ต้องมาก่อน define คีย์เสมอ
 require_once __DIR__ . '/flex_builders.php';
 require_once __DIR__ . '/covid_lib.php';       // row_to_utf8(), extract_moph_message_id()

@@ -7,6 +7,7 @@ secrets/module_filters.json
 secrets/moph_endpoint.json
 secrets/alert_windows.json
 secrets/accident_opd_since.json
+secrets/app_secret.php
 secrets/*.bak
 secrets/*.tmp
 *.env

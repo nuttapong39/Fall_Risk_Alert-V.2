@@ -81,8 +81,8 @@ $EXTRA_HEAD = <<<'HTML'
 .fe-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .fe-tools select{padding:7px 11px;border-radius:9px;border:1px solid var(--card-border);font-size:.88rem;
   background:var(--card-bg);color:var(--text);font-family:inherit;cursor:pointer;max-width:260px}
-.fe .wrap{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.fe .form{flex:1 1 420px;max-width:560px;background:var(--card-bg);border:1px solid var(--card-border);
+.fe .wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.fe .form{flex:1 1 460px;background:var(--card-bg);border:1px solid var(--card-border);
   border-radius:14px;padding:20px;box-shadow:var(--card-shadow)}
 .fe .prev{flex:0 0 340px;position:sticky;top:84px}
 .fe fieldset{border:1px solid var(--card-border);border-radius:12px;padding:14px 16px;margin:0 0 16px}
@@ -127,18 +127,15 @@ require_once __DIR__ . '/partials/header.php';
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="module" value="<?=$e($cur)?>">
 
-<div class="page-header">
-  <h1 class="q-h1"><span class="q-tile"><?= ic('palette', 22) ?></span>ปรับแต่ง Flex Message</h1>
-  <div class="fe-tools">
-    <label style="margin:0;color:var(--muted)">Module:</label>
-    <select onchange="location.href='flex_editor.php?m='+this.value">
-      <?php foreach ($MODS as $mm): ?>
-        <option value="<?=$e($mm)?>" <?=$mm===$cur?'selected':''?>><?=$e($all[$mm]['title'] ?? $mm)?> (<?=$e($mm)?>)</option>
-      <?php endforeach; ?>
-    </select>
-    <button class="save" type="submit"><span class="msi me-1">save</span>บันทึก</button>
-  </div>
-</div>
+<?php require_once __DIR__ . '/partials/settings_tabs.php';
+settings_head('flex_editor', 'ธีมการ์ดที่ส่งเข้ากลุ่ม LINE · บันทึกแล้วมีผลกับข้อความถัดไป',
+  '<button class="btn btn-primary btn-sm" type="submit">' . ic('save', 15) . 'บันทึก</button>'); ?>
+
+<nav class="set-chips" aria-label="เลือกโมดูล">
+  <?php foreach ($MODS as $mm): ?>
+    <a href="flex_editor.php?m=<?=$e($mm)?>"<?= $mm === $cur ? ' class="on" aria-current="page"' : '' ?>><?=$e($all[$mm]['title'] ?? $mm)?></a>
+  <?php endforeach; ?>
+</nav>
 
 <?php if ($msg): ?><div class="banner ok"><?=$e($msg)?></div><?php endif; ?>
 <?php if ($err): ?><div class="banner bad"><?=$e($err)?></div><?php endif; ?>

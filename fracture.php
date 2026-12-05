@@ -4,9 +4,10 @@
  * - STEP 1: Ingest (อายุ≥60, ช่วงวันที่, เงื่อนไข W00–W109/W18–W199 หรือ S-codes ที่กำหนด)
  * - STEP 2: ส่ง Flex message ไป MOPH Alert + อัปเดตสถานะคิว (มีคูลดาวน์/จำกัดครั้ง)
  */
+// รันจาก Task Scheduler (CLI) ไม่ต้อง login — เปิดผ่านเว็บต้อง login
+require_once __DIR__ . '/worker_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_fracture.php';   // โหลดไลบรารี Flex กลาง (ต้องมาก่อนที่ฟังก์ชันในไฟล์นี้จะถูกประกาศ)
-// require_once __DIR__ . '/auth_guard.php';
 date_default_timezone_set('Asia/Bangkok');
 
 /* ==============================

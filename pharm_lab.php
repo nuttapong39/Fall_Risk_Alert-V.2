@@ -26,6 +26,8 @@
  *
  * ไฟล์นี้ "ไม่" แบก buildPharmPayload() เองอีกต่อไป — ดึงจาก flex_pharm.php
  */
+// CLI ผ่านเลย; เว็บต้อง login + ยืนยัน — ยกเว้นถูก include จาก pharm_lab_report.php (ตรวจสิทธิ์เองแล้ว)
+if (!defined('PHARM_LIB_ONLY')) require_once __DIR__ . '/worker_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_pharm.php';   // buildPharmPayload / pharmRisk / row_to_utf8 / ...
 date_default_timezone_set('Asia/Bangkok');

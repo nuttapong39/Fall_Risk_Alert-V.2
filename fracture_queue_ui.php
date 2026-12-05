@@ -46,7 +46,7 @@ function to_utf8($s){
 }
 
 if (!defined('FRACTURE_UI_ACTION_TOKEN')) {
-  define('FRACTURE_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/fracture_queue_ui.php' . php_uname() . date('Y-m-d')));
+  define('FRACTURE_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Flash message ---------- */

@@ -94,7 +94,7 @@ $EXTRA_HEAD = <<<'HTML'
   /* Module cards grid (hub) */
   .dash-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
   .dash-card {
-    display:flex; align-items:center; gap:14px; padding:16px;
+    position:relative; display:flex; align-items:center; gap:14px; padding:16px;
     background:var(--card-bg); border:1px solid var(--card-border); border-radius:14px;
     box-shadow:var(--card-shadow); text-decoration:none; color:inherit;
     transition:box-shadow .2s, transform .1s, border-color .2s;
@@ -116,7 +116,11 @@ $EXTRA_HEAD = <<<'HTML'
   .dash-stat b { color:var(--text); font-weight:600; }
   .dash-dot { width:8px; height:8px; border-radius:50%; display:inline-block; vertical-align:middle; margin-right:3px; }
   .dot-ok{background:#22c55e} .dot-pend{background:#f59e0b} .dot-fail{background:#ef4444}
-  .dash-card-arrow { color:#cbd5e1; flex-shrink:0; }
+  .dash-card-link { color:inherit; text-decoration:none; }
+  .dash-card-link::after { content:''; position:absolute; inset:0; border-radius:inherit; }  /* กดตรงไหนของการ์ดก็ไปหน้าคิว */
+  .dash-card-stats { position:relative; z-index:1; flex-shrink:0; align-self:flex-start; display:grid; place-items:center;
+    width:34px; height:34px; border-radius:9px; border:1px solid var(--card-border); color:var(--muted); text-decoration:none; }
+  .dash-card-stats:hover { color:var(--blue); border-color:var(--blue); }
 
   /* Detail table */
   .dash-table-wrap { overflow-x:auto; }
@@ -301,13 +305,13 @@ new Chart(document.getElementById('detailChart'), {
 </div>
 
 <!-- Module cards -->
-<div class="mb-2" style="font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--section-lbl)">เลือก module เพื่อดูรายละเอียด</div>
+<div class="mb-2" style="font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--section-lbl)">กดการ์ดเพื่อเปิดหน้าคิว · กดไอคอนกราฟเพื่อดูสถิติ</div>
 <div class="dash-grid mb-3">
   <?php foreach (dash_modules() as $key => $m): $c = $cards[$key]; ?>
-  <a class="dash-card" href="dashboard.php?module=<?= urlencode($key) ?>&month=<?= $month ?>&span=<?= $span ?>">
+  <div class="dash-card">
     <div class="dash-thumb"><span class="msi"><?= $m['icon'] ?></span></div>
     <div class="dash-card-body">
-      <div class="dash-card-title"><?= htmlspecialchars($m['label']) ?></div>
+      <div class="dash-card-title"><a class="dash-card-link" href="<?= htmlspecialchars($m['ui']) ?>"><?= htmlspecialchars($m['label']) ?></a></div>
       <div class="dash-card-count"><?= number_format($c['total']) ?> <small>เคส</small></div>
       <div class="dash-stat">
         <span><span class="dash-dot dot-ok"></span><b><?= $c['sent'] ?></b> ส่ง</span>
@@ -315,8 +319,9 @@ new Chart(document.getElementById('detailChart'), {
         <span><span class="dash-dot dot-fail"></span><b><?= $c['failed'] ?></b> ล้ม</span>
       </div>
     </div>
-    <span class="msi dash-card-arrow">chevron_right</span>
-  </a>
+    <a class="dash-card-stats" href="dashboard.php?module=<?= urlencode($key) ?>&month=<?= $month ?>&span=<?= $span ?>"
+       title="ดูสถิติ / Export" aria-label="ดูสถิติ <?= htmlspecialchars($m['label']) ?>"><span class="msi">bar_chart</span></a>
+  </div>
   <?php endforeach; ?>
 </div>
 

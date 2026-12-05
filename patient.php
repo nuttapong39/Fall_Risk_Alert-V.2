@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * patient.php — คิวแจ้งเตือนผู้ป่วยกลุ่มเสี่ยงจิตเวช / ทำร้ายตนเอง
  *  - อ่านข้อมูลจากตาราง patient_queue (โครงสร้างเดียวกับ fracture_queue)
@@ -6,11 +6,12 @@
  *  - ใช้ partials/header.php + footer.php (AdminLTE + Bootstrap5)
  *  - ใช้ DataTables + SweetAlert + Bulk action bar
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/partials/queue_page.php';
 queue_preview($dbcon, 'patient_queue', fn($r) => buildPatientPayload($r));
 require_once __DIR__ . '/partials/filter_modal.php';   // ปุ่ม+modal แก้เงื่อนไขดึงข้อมูล
-// require_once __DIR__ . '/auth_guard.php';
 date_default_timezone_set('Asia/Bangkok');
 
 // ---------------- Filters ----------------
@@ -64,7 +65,7 @@ if (!function_exists('to_utf8')) {
 }
 
 if (!defined('PATIENT_UI_ACTION_TOKEN')) {
-  define('PATIENT_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/patient.php' . php_uname() . date('Y-m-d')));
+  define('PATIENT_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Flash message ---------- */

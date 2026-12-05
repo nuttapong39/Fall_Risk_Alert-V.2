@@ -11,6 +11,8 @@
  * ไม่แตะเวลาที่ใช้ตัดสินช่วงเวลาแจ้งเตือน (Rx Time / created_at) ถ้าใช้กับแถวที่สั่งยานอกช่วง
  * จะกลายเป็นปุ่มที่กดแล้วไม่มีผล (ยังค้าง Pending ตลอดไปเหมือนเดิม) ดู docs/adr/0004, 0005
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';          // ← ต้องมาก่อน define คีย์เสมอ
 date_default_timezone_set('Asia/Bangkok');
 mb_internal_encoding('UTF-8');
@@ -88,8 +90,7 @@ if ($action === 'import_hosxp') {
 
 /* ══ Token (seed เดียวกับหน้า UI) ═══════════════════════════════════════════ */
 if (!defined('HAD_UI_ACTION_TOKEN')) {
-  $uiFile = __DIR__ . DIRECTORY_SEPARATOR . 'had_queue_ui.php';
-  define('HAD_UI_ACTION_TOKEN', hash('sha256', $uiFile . php_uname() . date('Y-m-d')));
+  define('HAD_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 if (!isset($_POST['token']) || $_POST['token'] !== HAD_UI_ACTION_TOKEN) {
   http_response_code(403); exit('Forbidden');

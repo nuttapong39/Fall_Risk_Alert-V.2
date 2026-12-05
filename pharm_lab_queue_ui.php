@@ -106,7 +106,7 @@ try {
 
 
 if (!defined('PHARM_LAB_UI_ACTION_TOKEN')) {
-  define('PHARM_LAB_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/pharm_lab_queue_ui.php' . php_uname() . date('Y-m-d')));
+  define('PHARM_LAB_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ---------- Flash message ---------- */

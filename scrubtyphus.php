@@ -19,7 +19,7 @@ date_default_timezone_set('Asia/Bangkok');
 
 /* ── UI Action Token ─────────────────────────────────────────── */
 if (!defined('SCRUB_Q_UI_TOKEN')) {
-  define('SCRUB_Q_UI_TOKEN', hash('sha256', __DIR__ . '/scrubtyphus.php' . php_uname() . date('Y-m-d')));
+  define('SCRUB_Q_UI_TOKEN', UI_ACTION_TOKEN);
 }
 
 /* ── Filters ─────────────────────────────────────────────────── */

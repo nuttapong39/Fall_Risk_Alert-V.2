@@ -7,6 +7,8 @@
  *   action=clear_error  : ล้างข้อความ error
  * 3 ตัวหลังต้องมี token (DRUGS_ALERT_UI_ACTION_TOKEN) + ids[] แล้ว redirect กลับ UI พร้อม ?msg=
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';          // ← ต้องมาก่อน define คีย์เสมอ
 date_default_timezone_set('Asia/Bangkok');
 mb_internal_encoding('UTF-8');
@@ -83,7 +85,7 @@ if ($action === 'import_hosxp') {
    (รวม separator) ไม่งั้น hash ไม่ตรงกันบน Windows ที่ __DIR__ คืนแบ็กสแลช
    แต่ตรงนี้เคยต่อด้วย DIRECTORY_SEPARATOR ทำให้ token ไม่ตรงกับฝั่ง UI ตลอด (403 เสมอ) ══ */
 if (!defined('DRUGS_ALERT_UI_ACTION_TOKEN')) {
-  define('DRUGS_ALERT_UI_ACTION_TOKEN', hash('sha256', __DIR__ . '/drugs_alert.php' . php_uname() . date('Y-m-d')));
+  define('DRUGS_ALERT_UI_ACTION_TOKEN', UI_ACTION_TOKEN);
 }
 if (!isset($_POST['token']) || $_POST['token'] !== DRUGS_ALERT_UI_ACTION_TOKEN) {
   http_response_code(403); exit('Forbidden');

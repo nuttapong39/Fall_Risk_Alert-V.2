@@ -1,0 +1,9 @@
+# MedAlert: ห้ามเปิดไฟล์ภายในระบบผ่านเว็บ (คีย์, log, สำเนาโค้ด, สคริปต์ติดตั้ง)
+Options -Indexes
+
+RewriteEngine On
+RewriteRule (^|/)\. - [F,L]
+RewriteRule ^(secrets|logs|task|sources|archive|build|vendor|docs/propersal|docs/adr|docs/agents)(/|$) - [F,L,NC]
+RewriteRule ^[^/]+\.(sql|json|log|bak|tmp|bat|ps1|vbs|md|lock|yml|xml|env)$ - [F,L,NC]
+RewriteRule ^docs/[^/]+\.(php|md|sql|txt|docx|pdf|lock|yml)$ - [F,L,NC]
+RewriteRule ^(insert_and_notify|export_log|covid_notify_dashboard)\.php$ - [F,L,NC]

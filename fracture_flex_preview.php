@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * fracture_flex_preview.php
  * หน้าแสดงตัวอย่าง Flex message สำหรับเจ้าหน้าที่
@@ -8,6 +8,8 @@
  * ใช้ HTML/CSS แทน Line Flex จริง แต่จัดวางเหมือน Flex บนมือถือ
  * เพื่อให้ จนท. ตรวจรูปแบบก่อนส่งจริง
  */
+// ต้อง login ก่อน (ต้องอยู่ก่อนโค้ดที่อ่าน/ส่งข้อมูลผู้ป่วย)
+require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/flex_fracture.php';
 
