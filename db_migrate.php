@@ -19,6 +19,8 @@ if (!function_exists('db_migrate_schema_files')) {
     $queueFiles = glob($baseDir . '/*_queue.sql') ?: [];
     sort($queueFiles);
     foreach ($queueFiles as $p) $files[] = basename($p);
+    if (is_readable($baseDir . '/case_trend.sql')) $files[] = 'case_trend.sql';   // ยอดนับกราฟแนวโน้ม
+    if (is_readable($baseDir . '/whats_new.sql'))  $files[] = 'whats_new.sql';    // ผู้ใช้ที่ซ่อนการ์ด What's New
     return $files;
   }
 }

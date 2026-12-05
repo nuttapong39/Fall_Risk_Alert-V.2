@@ -124,6 +124,7 @@ if (!function_exists('queue_preview')) {
   </div>
 </div>
 
+<?php require_once __DIR__ . '/trend_card.php'; trend_card(); ?>
 <?php if (!empty($c['filterKey'])) echo filter_flash_html(); ?>
 <?php if (!empty($c['flash'])): [$cls, $txt] = explode(':', $c['flash'], 2); ?>
   <div class="alert alert-<?= $cls ?> alert-dismissible fade show" style="border-radius:10px;font-size:.9rem">

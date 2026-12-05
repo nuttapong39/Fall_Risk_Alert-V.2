@@ -115,6 +115,15 @@ Queue UI (<mod>_queue_ui.php) ให้ผู้ใช้ดู Pending/Sent แ
   + ปุ่ม/modal ในหน้านั้น + gate รอบการเรียก `*_send_pending()` ของ worker (ตัดสินใจเองว่าจะเอา
   แบบ per-record ด้วยเวลาเกิดเหตุจริงจาก HOSxP ตาม ADR-0005 หรือจะ flush ทั้ง backlog ตาม ADR-0003 เดิม)
 
+## 3c. กราฟแนวโน้ม (Case Trend) บนหน้าคิว
+
+หน้าคิวทุกโมดูลมีการ์ดกราฟ (`partials/trend_card.php` + `assets/js/trend.js`) ดึงยอดจาก `case_trend_data.php`
+ซึ่งนับจาก HOSxP ด้วย `sources/*` แล้วเก็บจำนวนต่อวันใน `case_trend_cache` (ดู `docs/adr/0006`)
+
+- เพิ่มโมดูลใหม่: เพิ่มรายการใน `CASE_TREND_MODULES` และ case ใน `case_trend_count()` (`case_trend.php`)
+- แก้ Source Query หรือ UNIQUE KEY ของคิว: ตรวจ `case_trend_count()` ด้วย และเพิ่ม `CASE_TREND_VERSION`
+- ขั้นนี้ไม่เขียนคิวและไม่ส่งข้อความใด ๆ
+
 ## 4. Telegram Mirror — แยก path จาก MOPH, ไม่ครบทุก module
 
 `telegram_mirror($module, $title, $row)` (`telegram_lib.php`) ถูกเรียกจากไฟล์
@@ -144,10 +153,20 @@ worker/ingest ของแต่ละโมดูลเอง **หลัง** 
 ไฟล์ `VERSION`** เป็นวันเวลาปัจจุบัน (`YYYY.MM.DD.HHMM`) พร้อมเพิ่มหัวข้อใน
 `CHANGELOG.md` — ไม่งั้นปุ่ม "ตรวจสอบอัปเดต" ในระบบจะใช้งานไม่ได้
 
-Windows quirks ของระบบอัปเดต (`task/update.bat`/`update.ps1`): `proc_open` บน Windows
-ฆ่า detached child เสมอ ต้องใช้ wscript.exe+VBS แทน · `robocopy` ต้องระบุ `/R /W` เสมอ
-ไม่งั้น retry ค้างเป็นล้านครั้ง · git checkout บางเครื่องทำ UTF-8 BOM ของ `.ps1` หาย →
-ต้อง self-heal BOM ก่อนรันเสมอ
+ทางเดินของการอัปเดต (ดู `docs/adr/0007`): ปุ่มใน `settings.php` (`assets/js/update.js`) → `system_update_action.php`
+→ `wscript.exe` + `task/launch_detached.vbs` (ซ่อนหน้าต่าง) → `update.bat /silent` → `update.ps1` → `task/update_files.php`
+(โหลดเฉพาะไฟล์ที่เปลี่ยน → สำรอง → วางทับ → คืนค่าเมื่อพัง, ตรรกะอยู่ใน `task/updater_lib.php`) → `db_migrate.php`
+· หน้าเว็บอ่าน `logs/update_status.json` ผ่าน `system_update_status.php`
+
+- `auth_guard.php` บังคับล็อกอินใหม่เมื่อ `VERSION` ไม่ตรงกับตอนล็อกอิน — endpoint ที่ต้องทำงานคร่อมการอัปเดต
+  ต้อง `define('AUTH_ALLOW_STALE_VERSION', true)` ก่อน require
+- ทุกรีลีสต้องเพิ่ม `<section class="rel" data-version="…">` ใน `docs/release-notes.html` ด้วย (การ์ด What's New,
+  ป๊อปอัปก่อนอัปเดต และ badge ใช้ไฟล์นี้)
+- ตัวอัปเดตไม่แตะ `secrets/` `logs/` และไม่ลบไฟล์บนเครื่องที่ไม่ใช้ git
+- เครื่องที่ใช้ git และไม่อยู่กิ่ง `master` ถูกปฏิเสธ
+- Windows: `proc_open` ฆ่า detached child ต้องใช้ wscript.exe+VBS · git checkout บางเครื่องทำ UTF-8 BOM ของ `.ps1`
+  หาย `update.bat` จึงเขียน BOM กลับก่อนรัน · `update.bat` ถูกวางทับขณะรันอยู่ได้ ห้ามขยับตำแหน่งไบต์ของบรรทัด
+  ก่อนการเรียก PowerShell
 
 `update.ps1` ยังรีเฟรช CA certificate bundle (`curl.cainfo`/`openssl.cafile` ตาม php.ini
 ของเครื่องนั้นๆ) จาก `https://curl.se/ca/cacert.pem` ให้อัตโนมัติทุกครั้งที่อัปเดต (best-effort,

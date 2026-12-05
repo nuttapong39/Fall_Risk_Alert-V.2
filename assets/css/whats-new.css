@@ -1,0 +1,26 @@
+/* การ์ด What's New หลังล็อกอิน — คู่กับ partials/whats_new.php */
+.wn { position:fixed; inset:0; z-index:2000; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(15,23,42,.55); backdrop-filter:blur(3px); }
+.wn-card { width:min(760px,100%); max-height:calc(100vh - 40px); display:flex; flex-direction:column; background:var(--card-bg,#fff); color:var(--text,#0f172a); border-radius:20px; overflow:hidden; box-shadow:0 30px 70px rgba(15,23,42,.35); animation:wn-in .28s ease-out; }
+@keyframes wn-in { from { opacity:0; transform:translateY(16px) scale(.98); } }
+@media (prefers-reduced-motion:reduce) { .wn-card { animation:none; } }
+.wn-head { display:flex; gap:16px; align-items:center; padding:24px 28px; color:#fff; background:linear-gradient(135deg,#1e40af,#2563eb 60%,#0ea5e9); }
+.wn-head h2 { margin:0; font-size:1.5rem; font-weight:700; color:#fff; }
+.wn-head p { margin:2px 0 0; opacity:.85; font-size:.9rem; }
+.wn-spark { display:grid; place-items:center; width:56px; height:56px; border-radius:16px; background:rgba(255,255,255,.18); flex:none; }
+.wn-body { overflow-y:auto; padding:20px 28px; display:flex; flex-direction:column; gap:14px; }
+.wn-item { --k:#7c3aed; border:1px solid var(--card-border,#e2e8f0); border-left:5px solid var(--k); border-radius:14px; padding:14px 18px; }
+.wn-new { --k:#059669; }
+.wn-fix { --k:#dc2626; }
+.wn-meta { display:flex; justify-content:space-between; gap:8px; font-size:.76rem; color:var(--muted,#64748b); }
+.wn-tag { font-weight:700; color:#fff; background:var(--k); border-radius:99px; padding:1px 12px; }
+.wn-item h3 { font-size:1.08rem; font-weight:700; margin:8px 0 6px; }
+.wn-item p, .wn-item ul { font-size:.9rem; margin:0 0 6px; }
+.wn-item ul { padding-left:20px; }
+.wn-item li { margin-bottom:3px; }
+.wn-where { font-size:.82rem; background:var(--nav-ic-bg,#f1f5f9); border-radius:9px; padding:7px 12px; }
+.wn .rn-path { font-weight:700; color:var(--blue,#1d4ed8); }
+.wn-foot { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; padding:14px 28px; border-top:1px solid var(--card-border,#e2e8f0); font-size:.86rem; }
+.wn-foot label { display:flex; gap:7px; align-items:center; margin-right:auto; cursor:pointer; }
+.wn-foot a { color:var(--blue,#1d4ed8); }
+.wn-btn { border:0; border-radius:10px; background:var(--blue,#1d4ed8); color:#fff; font:inherit; font-weight:700; font-size:.95rem; padding:8px 34px; }
+@media print { .wn { display:none !important; } }

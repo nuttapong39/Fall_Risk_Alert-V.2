@@ -179,6 +179,7 @@ require_once __DIR__ . '/partials/header.php';
   </div>
 </div>
 
+<?php require_once __DIR__ . '/partials/trend_card.php'; trend_card(); ?>
 <?= filter_flash_html() ?>
 <?php if ($flash): [$cls, $txt] = explode(':', $flash, 2); ?>
   <div class="alert alert-<?= $cls ?> alert-dismissible fade show" style="border-radius:10px;font-size:.9rem">

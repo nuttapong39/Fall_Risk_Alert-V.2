@@ -108,6 +108,10 @@ _Avoid_: dry run, preview, simulate, ทดสอบ
 หน้าเว็บสำหรับดูและจัดการ Queue ของแต่ละ Alert Module ประกอบด้วย *_queue_ui.php (แสดงผล) และ *_queue_action.php (รับ action จากผู้ใช้)
 _Avoid_: Dashboard, หน้าจัดการ, admin panel
 
+**What's New**:
+ประกาศสรุปสิ่งที่เปลี่ยนในแต่ละเวอร์ชันของ MedAlert เขียนด้วยภาษาของผู้ใช้งาน แต่ละข้อมีประเภท (ใหม่ / ปรับปรุง / แก้ไข) และคำอธิบายสั้น แสดงแก่ผู้ใช้ก่อนอัปเดตและหลังล็อกอิน คนละเรื่องกับ CHANGELOG ซึ่งเป็นบันทึกเชิงเทคนิคสำหรับผู้พัฒนา
+_Avoid_: Changelog, Release Note, ข่าวประกาศ
+
 **Date Range**:
 ช่วงวันที่ที่ใช้ดึงข้อมูลผู้ป่วยจาก HOSxP ในขั้นตอน Ingest กำหนดเป็น start/end date หรือจำนวนวันย้อนหลัง
 _Avoid_: lookback, lookback period, ช่วงเวลาย้อนหลัง

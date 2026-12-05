@@ -170,6 +170,7 @@ require_once __DIR__ . '/partials/header.php';
     </button>
   </div>
 </div>
+<?php require_once __DIR__ . '/partials/trend_card.php'; trend_card(); ?>
 <?= filter_flash_html() ?>
 
 <div class="q-toolbar">

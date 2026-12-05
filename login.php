@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/config.php';
 require_once __DIR__.'/session_boot.php';
+require_once __DIR__.'/whats_new_lib.php';
 $hasUsers = (int)$dbcon->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
 
 $error         = '';
@@ -31,6 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'full_name' => $_SESSION['full_name'],
                 'position'  => $_SESSION['position'],
             ];
+            $_SESSION['app_version'] = APP_VERSION;
+            if (whats_new_should_show($dbcon, (int)$user['id'], APP_VERSION)) $_SESSION['show_whats_new'] = 1;
             $login_success = true;
         } else {
             $error = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
@@ -84,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; }
 body {
   font-family: "Kanit", system-ui, -apple-system, sans-serif;
   font-size: 16px;
@@ -216,12 +219,11 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   padding: 48px 40px;
   border-left: 1px solid var(--border);
 }
 
-.form-card { width: 100%; max-width: 380px; }
+.form-card { width: 100%; max-width: 380px; margin: auto 0; }  /* auto margin จัดกลางโดยไม่ตัดด้านบนเมื่อจอเตี้ย */
 
 .form-top { text-align: center; margin-bottom: 32px; }
 
@@ -366,6 +368,12 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
       <div class="form-title">เข้าสู่ระบบ</div>
       <div class="form-sub"><?= htmlspecialchars(defined('HOSPITAL_FULL') ? HOSPITAL_FULL : 'โรงพยาบาลเชียงกลาง · จ.น่าน') ?></div>
     </div>
+
+    <?php if (isset($_GET['updated']) && !$login_success): ?>
+    <div class="alert alert-info py-2" role="status" style="font-size:.88rem; border-radius:10px">
+      <span class="msi me-1">system_update_alt</span>ระบบเพิ่งอัปเดตเป็นเวอร์ชัน <b><?= htmlspecialchars(APP_VERSION) ?></b> กรุณาเข้าสู่ระบบอีกครั้ง
+    </div>
+    <?php endif; ?>
 
     <form method="post" id="loginForm" novalidate>
 

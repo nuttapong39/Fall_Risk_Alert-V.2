@@ -395,7 +395,7 @@ settings_head('settings', 'ชื่อโรงพยาบาล การแ�
   <div class="settings-section-head">
     <div>
       <div class="settings-section-title">เวอร์ชันระบบ</div>
-      <div class="settings-section-desc">ตรวจสอบและอัปเดตเวอร์ชันจาก GitHub — สำรองไฟล์ทั้งหมดอัตโนมัติก่อนอัปเดตทุกครั้ง</div>
+      <div class="settings-section-desc">ตรวจสอบและอัปเดตเวอร์ชันจาก GitHub — โหลดเฉพาะไฟล์ที่เปลี่ยน สำรองไฟล์เดิมก่อน และคืนค่าให้เองถ้าไม่สำเร็จ</div>
     </div>
   </div>
   <div class="settings-section-body">
@@ -410,29 +410,6 @@ settings_head('settings', 'ชื่อโรงพยาบาล การแ�
       <span id="verCheckResult" class="small text-muted"></span>
     </div>
 
-    <div id="verUpdateBox" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border)">
-      <div class="alert alert-info py-2 d-flex align-items-start gap-2" style="border-radius:10px; font-size:.85rem">
-        <span class="msi" style="font-size:1rem">info</span>
-        <span>ระบบจะสำรองไฟล์ทั้งหมดไว้ก่อนเสมอ และ<b>ไม่แตะไฟล์ตั้งค่า/ข้อมูลของ รพ.</b> (secrets/, logs/) — ระหว่างอัปเดตห้ามปิดเครื่อง server</span>
-      </div>
-      <label class="form-label fw-semibold" style="font-size:.85rem">พิมพ์ <code>UPDATE</code> เพื่อยืนยัน</label>
-      <div class="d-flex gap-2 flex-wrap">
-        <input type="text" id="verConfirmText" class="form-control" style="max-width:200px" placeholder="UPDATE" autocomplete="off">
-        <button type="button" class="btn btn-danger" id="verRunBtn" onclick="verRun()">
-          <span class="msi me-1">system_update_alt</span>อัปเดตตอนนี้
-        </button>
-      </div>
-      <div id="verRunResult" class="small mt-2"></div>
-      <!-- display คุมที่ div ชั้นนอก เพราะ .alert+.d-flex ของ Bootstrap เป็น display:flex !important
-           ซึ่งจะชนะ style="display:none" ที่เขียน inline บน element เดียวกัน -->
-      <div id="verRunningBox" style="display:none; margin-top:12px">
-        <div class="alert alert-warning py-2 d-flex align-items-start gap-2" style="border-radius:10px; font-size:.85rem; margin-bottom:0">
-          <span class="msi" style="font-size:1rem">terminal</span>
-          <span>กำลังอัปเดต — ดูความคืบหน้าได้ที่หน้าต่าง <b>Terminal</b> ที่เปิดขึ้นบนเครื่อง server
-                (ห้ามปิดหน้าต่างจนกว่าจะขึ้นว่าเสร็จ) เมื่ออัปเดตเสร็จ หน้านี้จะรีเฟรชให้อัตโนมัติ</span>
-        </div>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -667,179 +644,9 @@ settings_head('settings', 'ชื่อโรงพยาบาล การแ�
 </div>
 </div>
 
-<script>
-(function () {
-  const VER_TOKEN = <?= json_encode(defined('UI_ACTION_TOKEN') ? UI_ACTION_TOKEN : '') ?>;
-  let verPollTimer = null;
-
-  // กุญแจใน sessionStorage — ตัวเดียวกันนี้ทำสองหน้าที่:
-  //   DONE_KEY = updatedAt ของรอบที่ refresh ไปแล้ว (กัน reload วนไม่รู้จบ เพราะ
-  //              verResumeFromStatus() จะเห็น status=done ที่ยัง fresh ทุกครั้งที่โหลดหน้า)
-  //   MSG_KEY  = ข้อความผลลัพธ์ที่ต้องเอาไปเด้ง popup "หลัง" refresh (ใช้แล้วลบทิ้ง)
-  const VER_DONE_KEY = 'ckh-upd-done';
-  const VER_MSG_KEY  = 'ckh-upd-msg';
-
-  function verSS(fn, dflt) { try { return fn(); } catch (e) { return dflt; } }
-
-  window.verCheck = function () {
-    const btn = document.getElementById('verCheckBtn');
-    const out = document.getElementById('verCheckResult');
-    const box = document.getElementById('verUpdateBox');
-    btn.disabled = true;
-    out.textContent = 'กำลังตรวจสอบ...';
-    box.style.display = 'none';
-    fetch('system_update_action.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'action=check',
-    })
-      .then(r => r.json())
-      .then(j => {
-        if (!j.ok) { out.textContent = 'ผิดพลาด: ' + (j.msg || 'ไม่ทราบสาเหตุ'); return; }
-        if (j.updateAvailable) {
-          out.innerHTML = 'มีเวอร์ชันใหม่: <b>' + j.latest + '</b> (ปัจจุบัน ' + j.current + ')';
-          box.style.display = 'block';
-        } else {
-          out.textContent = 'ใช้เวอร์ชันล่าสุดแล้ว (' + j.current + ')';
-        }
-      })
-      .catch(() => { out.textContent = 'เชื่อมต่อไม่สำเร็จ'; })
-      .finally(() => { btn.disabled = false; });
-  };
-
-  window.verRun = function () {
-    const confirmText = document.getElementById('verConfirmText').value.trim();
-    const out = document.getElementById('verRunResult');
-    if (confirmText !== 'UPDATE') {
-      out.innerHTML = '<span class="text-danger">กรุณาพิมพ์ UPDATE ให้ตรงเพื่อยืนยัน</span>';
-      return;
-    }
-    Swal.fire({
-      icon: 'warning',
-      title: 'ยืนยันอัปเดตระบบ?',
-      html: 'ระบบจะสำรองไฟล์ทั้งหมดก่อน แล้วดึงโค้ดเวอร์ชันใหม่มาทับ<br>ห้ามปิดเครื่อง server ระหว่างนี้',
-      showCancelButton: true,
-      confirmButtonText: 'อัปเดตเลย',
-      cancelButtonText: 'ยกเลิก',
-      confirmButtonColor: '#dc3545',
-    }).then(res => {
-      if (!res.isConfirmed) return;
-      const btn = document.getElementById('verRunBtn');
-      btn.disabled = true;
-      out.textContent = 'กำลังสั่งอัปเดต...';
-      document.getElementById('verRunningBox').style.display = 'block';
-      fetch('system_update_action.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'action=run&token=' + encodeURIComponent(VER_TOKEN) + '&confirm=' + encodeURIComponent(confirmText),
-      })
-        .then(r => r.json())
-        .then(j => {
-          if (!j.ok) {
-            out.innerHTML = '<span class="text-danger">' + (j.msg || 'ผิดพลาด') + '</span>';
-            btn.disabled = false;
-            return;
-          }
-          out.textContent = j.msg || 'เริ่มอัปเดตแล้ว...';
-          verPollStatus();
-        })
-        .catch(() => {
-          out.innerHTML = '<span class="text-danger">เชื่อมต่อไม่สำเร็จ</span>';
-          btn.disabled = false;
-        });
-    });
-  };
-
-  function applyStatus(j) {
-    if (!j.ok) return;
-    const out = document.getElementById('verRunResult');
-
-    // idle = ยังไม่มีไฟล์สถานะ (update.ps1 ยังไม่ทันเขียนรอบแรก) — นับเป็น "กำลังเริ่ม"
-    // ไม่ต้องเดา % อะไรอีกแล้ว ความคืบหน้าจริงผู้ใช้ดูจากหน้าต่าง Terminal ตรง ๆ
-    if (j.status === 'idle' || j.status === 'running') {
-      out.textContent = j.message || 'กำลังอัปเดต — ดูความคืบหน้าที่หน้าต่าง Terminal';
-      return;
-    }
-
-    if (verPollTimer) { clearInterval(verPollTimer); verPollTimer = null; }
-    document.getElementById('verRunBtn').disabled = false;
-
-    if (j.status === 'done') {
-      // refresh ครั้งเดียวต่อการอัปเดตหนึ่งรอบ — ใช้ updatedAt เป็นลายเซ็นของรอบนั้น
-      // ถ้าไม่กันตรงนี้ verResumeFromStatus() จะเห็น done ที่ยัง fresh ทุกครั้งที่หน้าโหลด
-      // แล้วสั่ง reload ซ้ำเป็นวงจรไม่รู้จบ
-      if (verSS(function () { return sessionStorage.getItem(VER_DONE_KEY); }, null) === j.updatedAt) return;
-      verSS(function () {
-        sessionStorage.setItem(VER_DONE_KEY, j.updatedAt || '');
-        sessionStorage.setItem(VER_MSG_KEY,  j.message   || 'อัปเดตระบบเสร็จสมบูรณ์');
-      });
-      out.innerHTML = '<span class="text-success">' + (j.message || '') + ' — กำลังรีเฟรชหน้า...</span>';
-      location.reload();
-    } else if (j.status === 'error') {
-      document.getElementById('verRunningBox').style.display = 'none';
-      out.innerHTML = '<span class="text-danger">' + (j.message || 'อัปเดตล้มเหลว') +
-        '<br>ดูรายละเอียดได้ที่หน้าต่าง Terminal หรือไฟล์ <code>logs/update_*.log</code></span>';
-    }
-  }
-
-  function verFetchStatus() {
-    return fetch('system_update_status.php', { cache: 'no-store' }).then(r => r.json());
-  }
-
-  function verPollStatus() {
-    if (verPollTimer) clearInterval(verPollTimer);
-    const tick = () => { verFetchStatus().then(applyStatus); };
-    tick();
-    verPollTimer = setInterval(tick, 1500);
-  }
-
-  // หน้าโหลดใหม่หลังอัปเดตเสร็จ -> เด้ง popup แจ้งผล แล้วลบข้อความทิ้งเพื่อไม่ให้เด้งซ้ำ
-  // (ข้อความจาก update.ps1 มีเลขเวอร์ชันใหม่อยู่แล้ว: "อัปเดตสำเร็จ — เวอร์ชัน X (สำรองไว้ที่ Y)")
-  // ส่วน VER_DONE_KEY ไม่ลบ — ต้องคงไว้กัน reload ซ้ำของรอบเดียวกัน
-  (function verPopupAfterReload() {
-    const msg = verSS(function () { return sessionStorage.getItem(VER_MSG_KEY); }, null);
-    if (!msg) return;
-    verSS(function () { sessionStorage.removeItem(VER_MSG_KEY); });
-    Swal.fire({ icon: 'success', title: 'อัปเดตสำเร็จ', text: msg, confirmButtonText: 'ตกลง' });
-  })();
-
-  // เช็คสถานะทันทีตอนโหลดหน้า เผื่อมีการอัปเดตค้างอยู่เบื้องหลัง (เช่น รีเฟรชหน้า/
-  // เปิดแท็บใหม่ระหว่างรอ หรือแท็บเดิมโดน browser throttle ตอนไม่ได้โฟกัสนาน ๆ)
-  // จำกัดด้วย freshness window กัน resurrect สถานะเก่าค้างจากวัน/สัปดาห์ก่อน
-  const VER_STALE_MS = 30 * 60 * 1000; // 30 นาที
-
-  function verIsFresh(updatedAt) {
-    if (!updatedAt) return false;
-    const t = new Date(updatedAt).getTime();
-    return !isNaN(t) && (Date.now() - t) < VER_STALE_MS;
-  }
-
-  function verResumeFromStatus() {
-    verFetchStatus().then(j => {
-      if (!j.ok || !j.status || j.status === 'idle') return;
-      if (!verIsFresh(j.updatedAt)) return;
-      // รอบที่ refresh ไปแล้วถือว่าจบเรื่อง ไม่ต้องรื้อกล่องอะไรขึ้นมาอีก — ไม่งั้นหน้าที่เพิ่ง
-      // reload หลังอัปเดตเสร็จจะค้างกล่อง "กำลังอัปเดต ดู Terminal" ทั้งที่จบไปแล้ว
-      if (verSS(function () { return sessionStorage.getItem(VER_DONE_KEY); }, null) === j.updatedAt) return;
-      document.getElementById('verUpdateBox').style.display = 'block';
-      if (j.status === 'running') {
-        document.getElementById('verRunningBox').style.display = 'block';
-        document.getElementById('verRunBtn').disabled = true;
-        verPollStatus();
-      } else {
-        applyStatus(j);
-      }
-    }).catch(() => {});
-  }
-  verResumeFromStatus();
-
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && verPollTimer) {
-      verFetchStatus().then(applyStatus).catch(() => {});
-    }
-  });
-})();
-</script>
+<link href="assets/css/update.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/update.css') ?>" rel="stylesheet">
+<script src="assets/js/update.js?v=<?= (int)@filemtime(__DIR__ . '/assets/js/update.js') ?>"
+        data-token="<?= htmlspecialchars(defined('UI_ACTION_TOKEN') ? UI_ACTION_TOKEN : '') ?>"></script>
 
 <script>
 /* ================================================================

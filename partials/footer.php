@@ -112,5 +112,6 @@ document.addEventListener('keydown', e => {
   });
 })();
 </script>
+<?php require __DIR__ . '/whats_new.php'; ?>
 </body>
 </html>

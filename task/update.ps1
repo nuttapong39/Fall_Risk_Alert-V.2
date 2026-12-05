@@ -2,18 +2,21 @@
   update.ps1
   ตัวทำงานจริงของระบบอัปเดตเวอร์ชัน MedAlert (เรียกผ่าน update.bat หรือจากปุ่มในเว็บ)
 
-  ขั้นตอน:
-    1) สำรองทั้งโฟลเดอร์ไป ..\_backup\ ก่อนแตะอะไร
-    2) ถ้ามี .git (และมี git.exe ใช้ได้) -> git fetch + git reset --hard origin/master
-       ถ้าไม่มี -> ดาวน์โหลด ZIP จาก GitHub มาทับ (robocopy, ไม่แตะ secrets/ กับ logs/)
-    3) รัน db_migrate.php (deploy ตาราง queue ใหม่ถ้ามี) + รีเฟรช CA certificate bundle ที่
-       PHP/cURL ใช้ตรวจ SSL (curl.cainfo/openssl.cafile) ถ้าตั้งค่าไว้ — best-effort เสมอ
-    4) เขียนผลลง logs\update_status.json (ให้หน้าเว็บ poll) + logs\update_<timestamp>.log
+  ขั้นตอน (ดู docs/adr/0007):
+    1-3) task/update_files.php: ตรวจไฟล์ที่เปลี่ยน -> ดาวน์โหลดเฉพาะไฟล์นั้นไปพัก -> สำรองไฟล์เดิม
+         ไป ..\_backup\ -> วางทับ (พังกลางทางคืนค่าเดิมเอง)
+         ถ้าดึงจาก GitHub ทีละไฟล์ไม่ได้ -> ดาวน์โหลด ZIP ด้วย PowerShell แล้วให้ตัวเดียวกันวาง
+    4)   รัน db_migrate.php (สร้างตารางที่ขาด) + รีเฟรช CA certificate bundle ที่ PHP/cURL ใช้ตรวจ SSL
+         (curl.cainfo/openssl.cafile) ถ้าตั้งค่าไว้ — best-effort เสมอ
+    5)   แจ้งเตือนผลสำเร็จ
+  สถานะเขียนลง logs\update_status.json (หน้าเว็บ poll) + logs\update_<timestamp>.log
 
-  ปลอดภัยกับ secrets/*.json และ logs/ เสมอ (ไม่ถูกเขียนทับไม่ว่าทางไหน)
+  ไม่แตะ secrets/ และ logs/ ของ รพ. ไม่ว่าทางไหน
 #>
 
 $ErrorActionPreference = 'Stop'
+# ผลลัพธ์จาก php.exe เป็น UTF-8 (ค่าเริ่มต้นของเครื่องภาษาไทยคือ 874)
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $AppDir  = Split-Path -Parent $PSScriptRoot        # .../task/update.ps1 -> .../ (app root)
 $LogDir  = Join-Path $AppDir 'logs'
@@ -23,53 +26,61 @@ $LogFile    = Join-Path $LogDir "update_$Stamp.log"
 $StatusFile = Join-Path $LogDir 'update_status.json'
 
 $script:LastStep = 0
-function Set-Status([string]$status, [string]$message, [int]$step = 0) {
+$script:Fresh = $true
+function Set-Status([string]$status, [string]$message, [int]$step = 0, [hashtable]$extra = @{}) {
   if ($step -gt 0) { $script:LastStep = $step }
-  $obj = [ordered]@{ status = $status; message = $message; step = $script:LastStep; totalSteps = 5; updatedAt = (Get-Date -Format 's') }
+  $obj = [ordered]@{}
+  # รวมกับค่าที่ update_files.php เขียนไว้ (รายการไฟล์ เปอร์เซ็นต์) — ยกเว้นการเขียนครั้งแรกของรอบ
+  if (!$script:Fresh -and (Test-Path -LiteralPath $StatusFile)) {
+    $old = [System.IO.File]::ReadAllText($StatusFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    foreach ($p in $old.PSObject.Properties) { $obj[$p.Name] = $p.Value }
+    if ($step -le 0 -and $old.step) { $script:LastStep = [int]$old.step }
+  }
+  $script:Fresh = $false
+  $obj['status'] = $status; $obj['message'] = $message; $obj['step'] = $script:LastStep; $obj['totalSteps'] = 5
+  $obj['updatedAt'] = (Get-Date -Format 's')
+  foreach ($k in $extra.Keys) { $obj[$k] = $extra[$k] }
   # ต้องเขียน UTF-8 แบบ "ไม่มี BOM" — Set-Content -Encoding UTF8 บน PowerShell 5.1 ใส่ BOM
-  # ให้เสมอ ทำให้ json_decode ฝั่ง PHP (system_update_status.php) อ่านไฟล์นี้ไม่ผ่าน
-  [System.IO.File]::WriteAllText($StatusFile, ($obj | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
+  # ให้เสมอ ทำให้ json_decode ฝั่ง PHP อ่านไฟล์นี้ไม่ผ่าน
+  [System.IO.File]::WriteAllText($StatusFile, ($obj | ConvertTo-Json -Compress -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
   $line = "[$($obj.updatedAt)] [$status] $message"
   Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
   Write-Host $line
 }
 
+function Find-Php {
+  foreach ($c in @('C:\xampp\php\php.exe', (Join-Path $AppDir '..\..\php\php.exe'))) {
+    if (Test-Path $c) { return (Resolve-Path $c).Path }
+  }
+  $cmd = Get-Command php -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  return $null
+}
+
+# รัน update_files.php แล้วคืน exit code (0 สำเร็จ, 2 ดึงจาก GitHub ไม่ได้ ยังไม่แตะไฟล์)
+function Invoke-FileUpdate([string]$source) {
+  $phpArgs = @((Join-Path $PSScriptRoot 'update_files.php'), "--backup=$BackupDir")
+  if ($source) { $phpArgs += "--source=$source" }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try {
+    & $PhpExe @phpArgs 2>&1 | ForEach-Object { Add-Content -LiteralPath $LogFile -Value "$_" -Encoding UTF8; Write-Host "$_" }
+    return $LASTEXITCODE
+  } finally { $ErrorActionPreference = $prev }
+}
+
 try {
-  Set-Status 'running' "เริ่มอัปเดต (โฟลเดอร์: $AppDir)" 1
+  Set-Status 'running' "เริ่มอัปเดต (โฟลเดอร์: $AppDir)" 1 @{ percent = 1 }
 
-  # ── 1) สำรองก่อนเสมอ ─────────────────────────────────────────────────────
-  Set-Status 'running' 'กำลังสำรองข้อมูล...' 1
   $BackupRoot = Join-Path (Split-Path -Parent $AppDir) '_backup'
-  $BackupDir  = Join-Path $BackupRoot "$(Split-Path -Leaf $AppDir)_$Stamp"
-  if (!(Test-Path $BackupRoot)) { New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null }
-  # /R:2 /W:2 สำคัญมาก — robocopy default คือ retry 1,000,000 ครั้ง รอครั้งละ 30 วิ ถ้าไม่ระบุ
-  # (เจอบั๊กจริง: ไฟล์ล็อกอยู่ 1 ไฟล์ทำให้ robocopy ค้างเงียบๆ ไม่ error ไม่ progress ต่อ ดูเหมือนแฮงตลอดกาล)
-  robocopy $AppDir $BackupDir /E /XD ".git" /R:2 /W:2 /NFL /NDL /NJH /NJS /NC /NS | Out-Null
-  if ($LASTEXITCODE -ge 8) { throw "สำรองข้อมูลล้มเหลว (robocopy code $LASTEXITCODE)" }
-  Set-Status 'running' "สำรองแล้วที่ $BackupDir" 2
+  $BackupDir  = Join-Path $BackupRoot "$(Split-Path -Leaf $AppDir)_files_$Stamp"
+  $PhpExe = Find-Php
+  if (!$PhpExe) { throw 'ไม่พบ php.exe — ยังไม่ได้แก้ไฟล์ใด' }
 
-  # ── 2) อัปเดตไฟล์โค้ด: git ถ้ามี, ไม่งั้นดาวน์โหลด ZIP ────────────────────
-  $GitDir   = Join-Path $AppDir '.git'
-  $GitTool  = Get-Command git -ErrorAction SilentlyContinue
-  $UseGit   = (Test-Path $GitDir) -and $GitTool
-
-  if ($UseGit) {
-    Set-Status 'running' 'พบ .git -> git fetch + reset --hard origin/master' 2
-    Push-Location $AppDir
-    # git เขียน progress ปกติลง stderr เสมอ (ไม่ใช่ error) — ต้องผ่อน EAP ชั่วคราว
-    # ตอนจับ 2>&1 ไม่งั้น PowerShell 5.1 จะโยน exception จาก progress line เอง
-    $prevEap = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-      git fetch origin 2>&1 | ForEach-Object { Add-Content -LiteralPath $LogFile -Value $_ }
-      $fetchExit = $LASTEXITCODE
-      if ($fetchExit -ne 0) { throw "git fetch ล้มเหลว (code $fetchExit)" }
-      git reset --hard origin/master 2>&1 | ForEach-Object { Add-Content -LiteralPath $LogFile -Value $_ }
-      $resetExit = $LASTEXITCODE
-      if ($resetExit -ne 0) { throw "git reset ล้มเหลว (code $resetExit)" }
-    } finally { $ErrorActionPreference = $prevEap; Pop-Location }
-  } else {
-    Set-Status 'running' 'ไม่พบ .git -> ดาวน์โหลด ZIP จาก GitHub' 2
+  # ── 1-3) อัปเดตไฟล์โค้ด: โหลดเฉพาะไฟล์ที่เปลี่ยน ───────────────────────────
+  $rc = Invoke-FileUpdate $null
+  if ($rc -eq 2) {
+    # ── ทางสำรอง: ZIP ทั้งก้อนด้วย PowerShell (ใช้ใบรับรองของ Windows จึงผ่านแม้ CA bundle ของ PHP เก่า) ──
+    Set-Status 'running' 'ดาวน์โหลดทีละไฟล์ไม่ได้ -> ดาวน์โหลด ZIP จาก GitHub (อาจใช้เวลาหลายนาที)' 2 @{ indeterminate = $true; percent = 10; failure = $null }
     $ZipUrl     = 'https://github.com/nuttapong39/Fall_Risk_Alert-V.2/archive/refs/heads/master.zip'
     $TmpZip     = Join-Path $env:TEMP "medalert_update_$Stamp.zip"
     $TmpExtract = Join-Path $env:TEMP "medalert_update_extract_$Stamp"
@@ -104,26 +115,23 @@ try {
     $SrcRoot = Get-ChildItem -Path $TmpExtract -Directory | Select-Object -First 1
     if (!$SrcRoot) { throw 'แตกไฟล์ ZIP แล้วไม่พบโฟลเดอร์โค้ด' }
 
-    Set-Status 'running' 'กำลังคัดลอกไฟล์ทับ (ยกเว้น secrets/ และ logs/)' 3
-    robocopy $SrcRoot.FullName $AppDir /E /XD secrets logs .git /R:2 /W:2 /NFL /NDL /NJH /NJS /NC /NS | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "คัดลอกไฟล์ล้มเหลว (robocopy code $LASTEXITCODE)" }
+    Set-Status 'running' 'ดาวน์โหลด ZIP แล้ว กำลังติดตั้งไฟล์ที่เปลี่ยน' 3 @{ indeterminate = $false; percent = 70 }
+    $rc = Invoke-FileUpdate $SrcRoot.FullName
 
     Remove-Item -LiteralPath $TmpZip -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $TmpExtract -Recurse -Force -ErrorAction SilentlyContinue
   }
+  if ($rc -ne 0) { throw "อัปเดตไฟล์ไม่สำเร็จ (code $rc)" }
 
-  # ── 3) Migration: deploy ตาราง queue ที่อาจเพิ่มมาใหม่ ───────────────────
-  Set-Status 'running' 'กำลังตรวจ/สร้างตาราง DB ที่ขาด (migration)...' 4
-  $PhpExe = 'C:\xampp\php\php.exe'
-  if (!(Test-Path $PhpExe)) {
-    $PhpCmd = Get-Command php -ErrorAction SilentlyContinue
-    $PhpExe = if ($PhpCmd) { $PhpCmd.Source } else { $null }
-  }
-  if ($PhpExe) {
-    $migrateOut = & $PhpExe (Join-Path $AppDir 'db_migrate.php') 2>&1
-    $migrateOut | ForEach-Object { Add-Content -LiteralPath $LogFile -Value $_ }
-  } else {
-    Add-Content -LiteralPath $LogFile -Value 'ไม่พบ php.exe — ข้าม migration (รัน db_migrate.php เองภายหลังได้)'
+  # ── 4) Migration: สร้างตาราง/คอลัมน์ที่อาจเพิ่มมาใหม่ ─────────────────────
+  Set-Status 'running' 'กำลังตรวจ/สร้างตาราง DB ที่ขาด (migration)...' 4 @{ percent = 91 }
+  $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $migrateOut = & $PhpExe (Join-Path $AppDir 'db_migrate.php') 2>&1 | ForEach-Object { "$_" }
+  $migrateRc = $LASTEXITCODE
+  $ErrorActionPreference = $prevEap
+  $migrateOut | ForEach-Object { Add-Content -LiteralPath $LogFile -Value $_ -Encoding UTF8 }
+  if ($migrateRc -ne 0 -or ($migrateOut | Where-Object { $_ -like "$([char]0x2717)*" -or $_ -like 'migration *' })) {
+    Set-Status 'running' 'สร้างตารางฐานข้อมูลไม่ครบ' 4 @{ warning = 'ปรับฐานข้อมูลไม่สำเร็จบางส่วน — กด "Setup MedAlert_DB" ในหน้าตั้งค่าฐานข้อมูล' }
   }
 
   # ── 3.5) รีเฟรช CA certificate bundle ที่ PHP/cURL ใช้ตรวจ SSL (curl.cainfo/openssl.cafile) ──
@@ -144,7 +152,7 @@ try {
         Add-Content -LiteralPath $LogFile -Value "[$(Get-Date -Format 's')] [warn] curl.cainfo/openssl.cafile ชี้ไปที่ไฟล์ที่ไม่พบ ($caRaw) — ข้ามขั้นตอนอัปเดต CA bundle"
       } else {
         $CaBundlePath = $caRaw
-        Set-Status 'running' 'กำลังตรวจสอบ/อัปเดตชุดใบรับรอง CA (CA bundle) สำหรับ HTTPS...' 4
+        Set-Status 'running' 'กำลังตรวจสอบ/อัปเดตชุดใบรับรอง CA (CA bundle) สำหรับ HTTPS...' 4 @{ percent = 94 }
 
         $CaUrl         = 'https://curl.se/ca/cacert.pem'
         $CaTmpFile     = Join-Path $env:TEMP "medalert_cacert_$Stamp.pem"
@@ -204,6 +212,7 @@ try {
 
   # ── 5) แจ้งเตือน "อัปเดตสำเร็จ" ผ่าน LINE/Telegram — best-effort เสมอ ──────
   # (อัปเดตไฟล์เสร็จสมบูรณ์ไปแล้วตอนนี้ ถ้าแจ้งเตือนพลาดไม่ควรทำให้ดูเหมือนอัปเดตล้มเหลว)
+  Set-Status 'running' 'กำลังแจ้งเตือนผลการอัปเดต' 5 @{ percent = 97 }
   if ($PhpExe) {
     try {
       $notifyOut = & $PhpExe (Join-Path $AppDir 'send_update_notification.php') $NewVersion 2>&1
@@ -213,9 +222,13 @@ try {
     }
   }
 
-  Set-Status 'done' "อัปเดตสำเร็จ — เวอร์ชัน $NewVersion (สำรองไว้ที่ $BackupDir)" 5
+  Set-Status 'done' "อัปเดตสำเร็จ — เวอร์ชัน $NewVersion" 5 @{ percent = 100; newVersion = $NewVersion; backup = $BackupDir; failure = $null }
 }
 catch {
-  Set-Status 'error' "อัปเดตล้มเหลว: $($_.Exception.Message) — กู้คืนได้จาก $BackupDir"
+  $why = $_.Exception.Message
+  $detail = $null
+  try { $detail = ([System.IO.File]::ReadAllText($StatusFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json).failure } catch {}
+  if ($detail) { $why = $detail }
+  Set-Status 'error' "อัปเดตล้มเหลว: $why" 0
   exit 1
 }

@@ -1,0 +1,42 @@
+/* การ์ดกราฟแนวโน้ม (Case Trend) บนหน้าคิว — คู่กับ partials/trend_card.php + assets/js/trend.js */
+.tr { padding:8px 14px; margin-bottom:12px; gap:4px; }
+.tr-head { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+.tr-head h2 { font-size:.95rem; margin:0; font-weight:700; }
+.tr-tile { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:7px; background:var(--tc); color:#fff; }
+.tr-unit { font-size:.76rem; color:var(--muted); margin-right:auto; }
+.tr button { font:inherit; color:var(--text); }
+.tr-seg { display:flex; gap:2px; background:var(--nav-ic-bg); padding:3px; border-radius:9px; }
+.tr .tr-seg button { border:0; background:none; border-radius:7px; padding:2px 10px; font-size:.8rem; }
+.tr .tr-seg button[aria-pressed=true] { background:var(--card-bg); font-weight:700; box-shadow:var(--card-shadow); }
+.tr-seg button:disabled { opacity:.4; cursor:not-allowed; }
+.tr-chips { display:flex; flex-wrap:wrap; gap:4px; }
+.tr .tr-chips button, .tr .tr-btn { border:1px solid var(--card-border); background:var(--card-bg); border-radius:8px; padding:3px 10px; font-size:.8rem; }
+.tr .tr-chips button[aria-pressed=true] { border-color:var(--blue); background:var(--blue-50); color:var(--blue); font-weight:700; }
+.tr-custom { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; align-items:center; font-size:.8rem; }
+.tr-custom input { width:auto; display:inline-block; }
+.tr-body { display:flex; flex-wrap:wrap; gap:16px; }
+.tr-stats { flex:0 0 168px; display:flex; flex-direction:column; justify-content:center; border-right:1px solid var(--card-border); padding-right:12px; font-size:.78rem; color:var(--muted); }
+.tr-stats b { color:var(--text); }
+.tr-total { font-size:1.35rem; font-weight:700; color:var(--text); line-height:1.2; }
+.tr-total small { font-size:.8rem; font-weight:400; color:var(--muted); }
+.tr-plot { flex:1 1 460px; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.tr-legend { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:.74rem; color:var(--muted); min-height:18px; }
+.tr-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 5px 0 12px; background:var(--tc); }
+.tr-legend i.line { width:16px; height:0; border-top:2px solid #64748b; border-radius:0; background:none; vertical-align:middle; }
+.tr-stripes, .tr-legend i.part { background:repeating-linear-gradient(135deg, var(--tc) 0 3px, color-mix(in srgb, var(--tc) 35%, transparent) 3px 6px) !important; }
+.tr-area { position:relative; height:70px; border-bottom:1px solid var(--card-border); }
+.tr-bars { position:absolute; inset:0; display:flex; }
+.tr .tr-bars button { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:1px; border:0; padding:0 2px; background:none; }
+.tr-bars button.on { background:var(--nav-ic-bg); }
+.tr-bars span { position:relative; z-index:2; font-size:.68rem; line-height:1.15; text-shadow:0 0 2px var(--card-bg), 0 0 2px var(--card-bg), 0 0 3px var(--card-bg); }
+.tr-bars b { width:100%; max-width:34px; border-radius:3px 3px 0 0; background:var(--tc); }
+.tr-area svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; }
+.tr-axis { display:flex; font-size:.68rem; color:var(--muted); }
+.tr-axis span { flex:1; min-width:0; text-align:center; white-space:nowrap; }
+.tr-note { font-size:.72rem; color:var(--muted); }
+.tr-note.warn { color:#b45309; }
+.tr-msg { height:104px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; border:1px dashed var(--card-border); border-radius:10px; font-size:.82rem; color:var(--muted); }
+.tr-msg b { color:var(--text); }
+.tr-skel { height:104px; display:flex; align-items:flex-end; gap:10px; padding:0 6px; }
+.tr-skel span { flex:1; background:var(--nav-ic-bg); border-radius:4px 4px 0 0; }
+@media print { .tr { display:none !important; } }

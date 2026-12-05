@@ -1,0 +1,41 @@
+/* ป๊อปอัปอัปเดตเวอร์ชัน (หน้าตั้งค่า) — คู่กับ assets/js/update.js */
+.up { text-align:left; font-size:.9rem; color:#0f172a; }
+.up-ver { display:flex; gap:10px; justify-content:center; align-items:center; font-size:1rem; margin-bottom:10px; color:#64748b; }
+.up-ver b { color:#1d4ed8; font-size:1.15rem; }
+.up-notes { list-style:none; padding:0; margin:0 0 12px; max-height:180px; overflow:auto; }
+.up-notes li { display:flex; gap:9px; align-items:baseline; padding:6px 0; border-bottom:1px solid #eef2f7; }
+.up-tag, .up-k { flex:none; font-size:.7rem; font-weight:700; border-radius:99px; padding:0 9px; color:#fff; background:#7c3aed; }
+.t-new, .k-new { background:#059669; }
+.t-fix, .k-del { background:#dc2626; }
+.k-mod { background:#2563eb; }
+.up-k { min-width:46px; text-align:center; }
+.up-files summary { cursor:pointer; padding:4px 0; }
+.up-list { list-style:none; padding:6px 10px; margin:6px 0 0; max-height:170px; overflow:auto; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:.8rem; }
+.up-list.tall { height:200px; max-height:200px; }
+.up-f { display:flex; gap:8px; align-items:center; padding:2px 0; }
+.up-p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#upList .up-f::after { content:'รอ'; margin-left:auto; color:#94a3b8; flex:none; }
+#upList .up-f.s0 { opacity:.55; }
+#upList .up-f.s1::after { content:'ดาวน์โหลดแล้ว'; color:#2563eb; }
+#upList .up-f.s2::after { content:'✓ ติดตั้งแล้ว'; color:#059669; font-weight:700; }
+.up-pct { font-size:2.2rem; font-weight:700; text-align:center; color:#1d4ed8; line-height:1.1; }
+.up-bar { height:12px; background:#e2e8f0; border-radius:99px; overflow:hidden; margin:8px 0 10px; }
+.up-bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#1d4ed8,#0ea5e9); border-radius:99px; transition:width .5s; }
+.up-bar.busy i { background:repeating-linear-gradient(45deg,#1d4ed8 0 12px,#60a5fa 12px 24px); animation:up-move 1s linear infinite; background-size:34px 100%; }
+@keyframes up-move { to { background-position:34px 0; } }
+.up-steps { display:flex; list-style:none; padding:0; margin:0 0 10px; gap:4px; counter-reset:up; }
+.up-steps li { flex:1; text-align:center; font-size:.74rem; color:#94a3b8; border-top:3px solid #e2e8f0; padding-top:4px; }
+.up-steps li.on { color:#1d4ed8; border-color:#1d4ed8; font-weight:700; }
+.up-steps li.ok { color:#059669; border-color:#059669; }
+.up-msg { text-align:center; overflow-wrap:anywhere; }
+.up-count { font-size:.78rem; color:#64748b; text-align:center; margin-top:4px; }
+.up-note { margin-top:10px; font-size:.8rem; background:#eff6ff; border-radius:9px; padding:8px 12px; }
+.up-note.warn { background:#fffbeb; color:#92400e; }
+.up-note.bad { background:#fef2f2; color:#b91c1c; }
+.up-path { font-family:monospace; font-size:.76rem; overflow-wrap:anywhere; margin-top:6px; }
+.up [hidden] { display:none !important; }
+html[data-theme="dark"] .swal2-popup .up { color:inherit; }
+html[data-theme="dark"] .up-list, html[data-theme="dark"] .up-note { background:rgba(148,163,184,.14); border-color:rgba(148,163,184,.3); color:inherit; }
+html[data-theme="dark"] .up-note.warn { color:#fbbf24; }
+html[data-theme="dark"] .up-note.bad { color:#fca5a5; }
+html[data-theme="dark"] .up-notes li { border-color:rgba(148,163,184,.25); }

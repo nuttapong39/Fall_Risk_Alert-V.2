@@ -9,14 +9,14 @@ title MedAlert - Update
 ::               too: the script only writes inside the app folder and a sibling
 ::               backup folder, same as the app already does for secrets\/logs\,
 ::               so it does not strictly require elevation.)
-::  WHAT IT DOES: backs up the whole app folder, then either
-::                git pull (if this install has a .git folder) or
-::                downloads+applies the latest ZIP from GitHub.
-::                secrets\ and logs\ are never touched. Runs db_migrate.php after.
-::  This is the same script the "update now" button in settings.php launches.
-::  That button opens this window ELEVATED and VISIBLE (task\launch_detached.vbs
-::  uses ShellExecute with the "runas" verb) so the operator can watch the whole
-::  update run and read the result - the web page just waits for it to finish.
+::  WHAT IT DOES: downloads only changed files from GitHub,
+::    backs up the old copies, applies them, restores on error.
+::    secrets and logs folders are never touched.
+::                                                                                                 
+::  The "update now" button in settings.php runs this file hidden, as
+::  update.bat /silent (task\launch_detached.vbs); the web page shows
+::  the progress. Double-click it to run the same update with a window.
+::  ------------------------------------------------------------------------------------------------------
 ::  Thai usage guide: see docs/install-guide.html
 :: ============================================================================
 
@@ -49,5 +49,5 @@ if %RC% equ 0 (
 )
 echo ============================================================
 echo.
-pause
+if /i not "%~1"=="/silent" pause
 endlocal
