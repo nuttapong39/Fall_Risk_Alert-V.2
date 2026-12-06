@@ -33,7 +33,7 @@ try {
   upd_status_merge($status, ['step' => 1, 'percent' => 2, 'message' => 'กำลังตรวจรายการไฟล์ที่เปลี่ยน', 'oldVersion' => $oldVersion]);
   $remote  = $source === null ? upd_remote() : ['commit' => null, 'files' => upd_scan_dir($source)];
   if (empty($remote['files']['VERSION'])) throw new RuntimeException('ไม่พบไฟล์ VERSION ในเวอร์ชันใหม่');
-  $changes = upd_plan($app, $remote['files'], upd_tracked($app));
+  $changes = upd_plan_for($app, $remote);
   $bytes   = array_sum(array_column($changes, 'size'));
   if ($source === null && (count($changes) > UPD_MAX_FILES || $bytes > UPD_MAX_BYTES)) {
     throw new RuntimeException('มีไฟล์เปลี่ยนจำนวนมาก (' . count($changes) . ' ไฟล์) จะดาวน์โหลดเป็น ZIP แทน');

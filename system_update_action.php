@@ -34,7 +34,7 @@ if ($action === 'check') {
     $latest = trim(upd_http(upd_raw_url($remote['commit'], 'VERSION')));
     // เทียบแบบ string พอ เพราะ VERSION เป็น YYYY.MM.DD.HHMM ที่ zero-pad สม่ำเสมอ
     if ($latest > $current) {
-      $changes = upd_plan(__DIR__, $remote['files'], upd_tracked(__DIR__));
+      $changes = upd_plan_for(__DIR__, $remote);
       $plan = [
         'files' => array_map(fn($c) => ['p' => $c['p'], 'k' => $c['k'], 'size' => $c['size']], $changes),
         'bytes' => array_sum(array_column($changes, 'size')),

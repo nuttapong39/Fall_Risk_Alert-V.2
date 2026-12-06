@@ -60,6 +60,38 @@ function upd_remote(): array {
   return ['commit' => $commit, 'files' => $files];
 }
 
+/**
+ * หา commit ของรุ่นที่ติดตั้งอยู่ จากเลข VERSION ในเครื่อง: ไล่ commit ที่แก้ไฟล์ VERSION (ใหม่ → เก่า)
+ * แล้วเอา commit แรกที่ VERSION ตรงกัน — ได้ commit ที่เก่ากว่าหรือเท่ากับรุ่นจริงเสมอ จึงปลอดภัย (รายการที่ได้เป็นส่วนเกินได้ ไม่ตกหล่น)
+ */
+function upd_installed_base(string $app): ?string {
+  $ver = trim((string)@file_get_contents("$app/VERSION"));
+  if ($ver === '') return null;
+  $list = json_decode(upd_http(UPD_API_BASE . '/commits?sha=master&path=VERSION&per_page=20', ['Accept: application/vnd.github+json'], 15), true);
+  foreach (is_array($list) ? $list : [] as $c) {
+    $sha = (string)($c['sha'] ?? '');
+    if (!preg_match('/^[0-9a-f]{40}$/', $sha)) continue;
+    $v = trim(upd_http(upd_raw_url($sha, 'VERSION'), [], 10));
+    if ($v === $ver) return $sha;
+    if ($v < $ver) return null;            // เลยรุ่นที่ติดตั้งไปแล้ว (VERSION เป็น YYYY.MM.DD.HHMM เรียงตามตัวอักษรได้)
+  }
+  return null;
+}
+
+/** ไฟล์ที่ต่างกันระหว่าง 2 commit: ['paths' => [...มีในรุ่นใหม่], 'removed' => [...ถูกลบ/เปลี่ยนชื่อ]] หรือ null ถ้าเยอะเกิน/อ่านไม่ได้ */
+function upd_changed_paths(string $base, string $head): ?array {
+  $j = json_decode(upd_http(UPD_API_BASE . "/compare/$base...$head?per_page=100", ['Accept: application/vnd.github+json'], 20), true);
+  $files = is_array($j) ? ($j['files'] ?? null) : null;
+  if (!is_array($files) || count($files) >= 100) return null;     // ครบ 100 = อาจถูกตัด → เทียบทั้งหมดแทน
+  $paths = []; $removed = [];
+  foreach ($files as $f) {
+    $name = (string)($f['filename'] ?? '');
+    if (($f['status'] ?? '') === 'removed') $removed[] = $name; else $paths[] = $name;
+    if (!empty($f['previous_filename'])) $removed[] = (string)$f['previous_filename'];
+  }
+  return ['paths' => $paths, 'removed' => $removed];
+}
+
 function upd_raw_url(string $commit, string $path): string {
   return UPD_RAW_BASE . "/$commit/" . implode('/', array_map('rawurlencode', explode('/', $path)));
 }
@@ -99,20 +131,41 @@ function upd_tracked(string $app): array {
   return $rc === 0 ? $out : [];
 }
 
-/** เทียบเครื่องกับเวอร์ชันใหม่: คืน [['p' => path, 'k' => new|mod|del, 'size' => , 'sha' => ]] โดย VERSION อยู่ท้ายสุด */
-function upd_plan(string $app, array $files, array $tracked = []): array {
+/**
+ * เทียบเครื่องกับเวอร์ชันใหม่: คืน [['p' => path, 'k' => new|mod|del, 'size' => , 'sha' => ]] โดย VERSION อยู่ท้ายสุด
+ * $only = เทียบเฉพาะพาธเหล่านี้ (null = ทุกไฟล์) · $deletable = พาธที่ลบได้ถ้ายังอยู่ในเครื่อง (null = ใช้ $tracked ทั้งหมด)
+ */
+function upd_plan(string $app, array $files, array $tracked = [], ?array $only = null, ?array $deletable = null): array {
   $changes = [];
-  foreach ($files as $p => $f) {
+  foreach ($only === null ? array_keys($files) : array_unique($only) as $p) {
     $p = (string)$p;
+    if (!isset($files[$p])) continue;
+    $f = $files[$p];
     if (!is_file("$app/$p"))            $changes[] = ['p' => $p, 'k' => 'new', 'size' => $f['size'], 'sha' => $f['sha']];
     elseif (!upd_same("$app/$p", $f['sha'])) $changes[] = ['p' => $p, 'k' => 'mod', 'size' => $f['size'], 'sha' => $f['sha']];
   }
-  foreach ($tracked as $p) {
-    if (!isset($files[$p]) && !upd_excluded($p) && is_file("$app/$p")) $changes[] = ['p' => $p, 'k' => 'del', 'size' => 0, 'sha' => null];
+  $tracked = array_flip($tracked);
+  foreach ($deletable ?? array_keys($tracked) as $p) {
+    $p = (string)$p;
+    if (isset($tracked[$p]) && !isset($files[$p]) && !upd_excluded($p) && is_file("$app/$p")) $changes[] = ['p' => $p, 'k' => 'del', 'size' => 0, 'sha' => null];
   }
   // VERSION เปลี่ยนเป็นอย่างสุดท้าย: เลขเวอร์ชันใหม่ต้องแปลว่าไฟล์ครบแล้ว
   usort($changes, fn($a, $b) => [$a['p'] === 'VERSION', $a['p']] <=> [$b['p'] === 'VERSION', $b['p']]);
   return $changes;
+}
+
+/**
+ * แผนอัปเดตจริง: ถ้าหา commit ของรุ่นที่ติดตั้งได้ ตรวจเฉพาะไฟล์ที่ GitHub บอกว่าเปลี่ยนตั้งแต่รุ่นนั้น (ไม่ต้องเปิดอ่านทุกไฟล์ในเครื่อง
+ * ซึ่งรอบแรกบนเครื่องที่มี antivirus ใช้เวลาเป็นนาที) · ถ้าหาไม่ได้/ผิดพลาดใดๆ ถอยกลับไปเทียบทุกไฟล์เหมือนเดิม
+ * ข้อจำกัด: ไฟล์ที่ รพ. แก้เองและรุ่นใหม่ไม่ได้แตะ จะไม่ถูกตรวจ (ซึ่งก็ไม่ควรถูกทับอยู่แล้ว)
+ */
+function upd_plan_for(string $app, array $remote): array {
+  try {
+    $base = $remote['commit'] ? upd_installed_base($app) : null;
+    $diff = $base ? upd_changed_paths($base, $remote['commit']) : null;
+  } catch (Throwable $e) { $diff = null; }
+  if ($diff === null) return upd_plan($app, $remote['files'], upd_tracked($app));
+  return upd_plan($app, $remote['files'], $diff['removed'] ? upd_tracked($app) : [], $diff['paths'], $diff['removed']);
 }
 
 function upd_mkdir(string $dir): void {

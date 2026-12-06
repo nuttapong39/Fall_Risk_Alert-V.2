@@ -9,7 +9,7 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(n ? 1 : 0, Math.round(n / 1024)) + ' KB';
-  const post = data => fetch('system_update_action.php', { method: 'POST', body: new URLSearchParams(data) }).then(r => r.json());
+  const post = (data, ms) => fetch('system_update_action.php', { method: 'POST', body: new URLSearchParams(data), signal: ms ? AbortSignal.timeout(ms) : undefined }).then(r => r.json());
   const status = () => fetch('system_update_status.php', { cache: 'no-store' }).then(r => r.json());
   const fileRow = f => '<li class="up-f s' + (f.s || 0) + '"><span class="up-k k-' + esc(f.k) + '">' + (KIND[f.k] || '') + '</span><span class="up-p">' + esc(f.p) + '</span></li>';
 
@@ -17,15 +17,20 @@
     const btn = document.getElementById('verCheckBtn');
     const out = document.getElementById('verCheckResult');
     btn.disabled = true;
+    const t0 = Date.now();
+    const tick = setInterval(() => {
+      const sec = Math.round((Date.now() - t0) / 1000);
+      out.textContent = 'กำลังตรวจสอบ... ' + sec + ' วินาที' + (sec >= 20 ? ' (ยังทำงานอยู่ รอบแรกอาจนานถึงไม่กี่นาที)' : '');
+    }, 1000);
     out.textContent = 'กำลังตรวจสอบ...';
-    post({ action: 'check' }).then(j => {
+    post({ action: 'check' }, 300000).then(j => {
       if (!j.ok) { out.textContent = 'ผิดพลาด: ' + (j.msg || 'ไม่ทราบสาเหตุ'); return; }
       if (!j.updateAvailable) { out.textContent = 'ใช้เวอร์ชันล่าสุดแล้ว (' + j.current + ')'; return; }
       out.innerHTML = 'มีเวอร์ชันใหม่ <b>' + esc(j.latest) + '</b> · <a href="#" id="verOpen">ดูรายละเอียดและอัปเดต</a>';
       document.getElementById('verOpen').onclick = e => { e.preventDefault(); summary(j); };
       summary(j);
-    }).catch(() => { out.textContent = 'เชื่อมต่อไม่สำเร็จ'; })
-      .finally(() => { btn.disabled = false; });
+    }).catch(e => { out.textContent = e && e.name === 'TimeoutError' ? 'ตรวจสอบนานเกิน 5 นาที — ลองกดใหม่อีกครั้ง หากยังไม่ได้ให้แจ้งผู้ดูแลระบบ' : 'เชื่อมต่อไม่สำเร็จ'; })
+      .finally(() => { clearInterval(tick); btn.disabled = false; });
   };
 
   function summary(j) {
