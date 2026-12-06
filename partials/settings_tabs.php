@@ -12,6 +12,7 @@ if (!function_exists('settings_head')) {
       'db_config'   => ['db_config_admin.php', 'database',  'ฐานข้อมูล'],
       'moph_keys'   => ['moph_keys_admin.php', 'key-round', 'MOPH Key และ Telegram'],
       'flex_editor' => ['flex_editor.php',     'palette',   'ข้อความ LINE'],
+      'province'    => ['province_report_admin.php', 'send',  'ส่งยอดจังหวัด'],
       'about'       => ['about.php',           'info',      'เกี่ยวกับระบบ'],
     ];
     echo '<link rel="stylesheet" href="assets/css/settings.css?v=' . @filemtime(__DIR__ . '/../assets/css/settings.css') . '">';

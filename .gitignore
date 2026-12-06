@@ -18,6 +18,7 @@ secrets/*.tmp
 !secrets/moph_keys.example.json
 !secrets/site_config.example.json
 !secrets/flex_themes.example.json
+!secrets/province_report.example.json
 !secrets/module_filters.example.json
 !secrets/moph_endpoint.example.json
 !secrets/alert_windows.example.json
@@ -48,3 +49,4 @@ flex-test*.png
 
 # เอกสารเฉพาะหน่วยงาน — ห้ามขึ้น repo
 docs/propersal/
+secrets/province_report.json

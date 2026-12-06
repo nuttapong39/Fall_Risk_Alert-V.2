@@ -243,6 +243,9 @@ foreach ($queue as $row){
   }
 }
 
+// ส่งยอดสถิติจังหวัดวันละครั้ง (ปิดไว้เป็นค่าเริ่มต้น ดู docs/adr/0008) — ทำหลังส่งแจ้งเตือนเสร็จ และไม่ทำให้ worker ล้ม
+if (!$dryRun){ require_once __DIR__ . '/province_sender.php'; province_daily('logln'); }
+
 if (PHP_SAPI !== 'cli'){
   echo "<pre>Done: start={$start} end={$end} hosp={$hosp} dryRun=".($dryRun?'1':'0')."</pre>";
 }
