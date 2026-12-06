@@ -59,6 +59,40 @@ $EXTRA_HEAD = <<<'CSS'
 .settings-section-desc   { font-size: .82rem; color: var(--muted); margin-top: 1px; }
 .settings-section-body   { padding: 22px 24px 24px; }
 
+/* ---- Version hero (ปุ่มอัปเดตใช้บ่อย → เด่นบนสุดของหน้า) ---- */
+.ver-hero {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding: 22px 26px; margin-bottom: 24px; border-radius: 16px; color: #fff;
+  background: linear-gradient(120deg, #1d4ed8 0%, #2563eb 55%, #0ea5e9 100%);
+  box-shadow: 0 8px 24px rgba(29,78,216,.28);
+}
+.ver-hero-ic { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.18); flex-shrink: 0; }
+.ver-hero-info { flex: 1 1 320px; min-width: 0; }
+.ver-hero-kicker { font-size: .8rem; font-weight: 600; letter-spacing: .04em; opacity: .85; }
+.ver-hero-num { font-size: 1.9rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ver-hero-desc { font-size: .84rem; opacity: .88; margin-top: 2px; }
+.ver-hero-act { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ver-hero-btn {
+  display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
+  padding: 12px 22px; border-radius: 12px; background: #fff; color: #1d4ed8;
+  font: inherit; font-weight: 700; font-size: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  transition: transform .12s, box-shadow .12s;
+}
+.ver-hero-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.ver-hero-btn:disabled { opacity: .7; cursor: progress; }
+.ver-hero-btn:not(:disabled) { animation: verPulse 1.6s ease-in-out infinite; }
+.ver-hero-btn:not(:disabled):hover { animation-play-state: paused; }
+.ver-hero-btn:disabled .msi { animation: verSpin 1s linear infinite; }
+@keyframes verPulse {
+  0%, 100% { box-shadow: 0 2px 8px rgba(0,0,0,.18), 0 0 0 0 rgba(255,255,255,.75); background: #fff; }
+  50%      { box-shadow: 0 2px 8px rgba(0,0,0,.18), 0 0 0 12px rgba(255,255,255,0); background: #e0edff; }
+}
+@keyframes verSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ver-hero-btn, .ver-hero-btn .msi { animation: none !important; } }
+.ver-hero-result { font-size: .88rem; font-weight: 600; max-width: 340px; color: #fff; }
+.ver-hero-result b { color: #fff; font-weight: 800; }
+.ver-hero-result a { color: #fff; text-decoration: underline; }
+
 /* ---- Font size picker ---- */
 .fontsize-grid {
   display: flex; gap: 12px; flex-wrap: wrap;
@@ -344,6 +378,22 @@ require_once __DIR__ . '/partials/header.php';
 settings_head('settings', 'ชื่อโรงพยาบาล การแสดงผล และเวอร์ชันระบบ',
   '<a class="btn btn-outline-secondary btn-sm" href="register.php">' . ic('users', 15) . ' เพิ่มบัญชีผู้ใช้</a>'); ?>
 
+<!-- ========== VERSION / UPDATE (เด่นด้านบน: ใช้บ่อย) ========== -->
+<div class="ver-hero">
+  <div class="ver-hero-ic"><?= ic('download', 30) ?></div>
+  <div class="ver-hero-info">
+    <div class="ver-hero-kicker">เวอร์ชันระบบ</div>
+    <div class="ver-hero-num"><?= htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '0.0.0') ?></div>
+    <div class="ver-hero-desc">ตรวจสอบและอัปเดตจาก GitHub — โหลดเฉพาะไฟล์ที่เปลี่ยน สำรองไฟล์เดิมก่อน และคืนค่าให้เองถ้าไม่สำเร็จ</div>
+  </div>
+  <div class="ver-hero-act">
+    <button type="button" class="ver-hero-btn" id="verCheckBtn" onclick="verCheck()">
+      <span class="msi">refresh</span>ตรวจสอบอัปเดต
+    </button>
+    <span id="verCheckResult" class="ver-hero-result" aria-live="polite"></span>
+  </div>
+</div>
+
 <div class="set-grid">
 <div>
 <!-- ========== HOSPITAL NAME (server-saved) ========== -->
@@ -387,29 +437,6 @@ settings_head('settings', 'ชื่อโรงพยาบาล การแ�
         <button class="btn btn-success px-4"><span class="msi me-1">save</span>บันทึกชื่อโรงพยาบาล</button>
       </div>
     </form>
-  </div>
-</div>
-
-<!-- ========== VERSION / UPDATE ========== -->
-<div class="settings-section">
-  <div class="settings-section-head">
-    <div>
-      <div class="settings-section-title">เวอร์ชันระบบ</div>
-      <div class="settings-section-desc">ตรวจสอบและอัปเดตเวอร์ชันจาก GitHub — โหลดเฉพาะไฟล์ที่เปลี่ยน สำรองไฟล์เดิมก่อน และคืนค่าให้เองถ้าไม่สำเร็จ</div>
-    </div>
-  </div>
-  <div class="settings-section-body">
-    <div class="d-flex align-items-center gap-3 flex-wrap">
-      <div>
-        <div style="font-size:.78rem; color:var(--muted)">เวอร์ชันปัจจุบัน</div>
-        <div style="font-size:1.15rem; font-weight:700"><?= htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '0.0.0') ?></div>
-      </div>
-      <button type="button" class="btn btn-outline-primary btn-sm" id="verCheckBtn" onclick="verCheck()">
-        <span class="msi me-1">refresh</span>ตรวจสอบอัปเดต
-      </button>
-      <span id="verCheckResult" class="small text-muted"></span>
-    </div>
-
   </div>
 </div>
 

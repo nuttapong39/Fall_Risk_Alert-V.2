@@ -28,13 +28,14 @@ $blocked = upd_branch_block(__DIR__);
 if ($action === 'check') {
   session_write_close();
   set_time_limit(90);
-  $latest = null; $plan = null; $notes = []; $planError = null;
+  $deadline = microtime(true) + 60;   // ตรวจไฟล์เกิน 60 วินาที = ข้ามไปตรวจตอนอัปเดต (รันนอกเว็บ ไม่ถูกตัดเวลา)
+  $latest = null; $plan = null; $notes = []; $planError = null; $planBudget = false;
   try {
     $remote = upd_remote();
     $latest = trim(upd_http(upd_raw_url($remote['commit'], 'VERSION')));
     // เทียบแบบ string พอ เพราะ VERSION เป็น YYYY.MM.DD.HHMM ที่ zero-pad สม่ำเสมอ
     if ($latest > $current) {
-      $changes = upd_plan_for(__DIR__, $remote);
+      $changes = upd_plan_for(__DIR__, $remote, $deadline);
       $plan = [
         'files' => array_map(fn($c) => ['p' => $c['p'], 'k' => $c['k'], 'size' => $c['size']], $changes),
         'bytes' => array_sum(array_column($changes, 'size')),
@@ -49,6 +50,7 @@ if ($action === 'check') {
   } catch (Throwable $e) {
     // อ่านรายการไฟล์ไม่ได้ (rate limit / proxy / ใบรับรอง) -> ยังรู้เลขเวอร์ชันจาก raw ได้ และตัวอัปเดตมีทาง ZIP
     $planError = $e->getMessage();
+    $planBudget = $e instanceof UpdBudgetError;
     if ($latest === null) {
       try { $latest = trim(upd_http(UPD_RAW_BASE . '/master/VERSION', [], 10)); }
       catch (Throwable $e2) { upd_reply(['ok' => false, 'msg' => 'เชื่อมต่อ GitHub ไม่สำเร็จ (' . $e2->getMessage() . ')']); }
@@ -58,7 +60,7 @@ if ($action === 'check') {
     'ok' => true, 'current' => $current, 'latest' => $latest,
     // "ใหม่กว่า" จริง ไม่ใช่แค่ "ต่างกัน" — กัน false positive ตอนเครื่องล้ำหน้า GitHub
     'updateAvailable' => $latest > $current,
-    'blocked' => $blocked, 'plan' => $plan, 'notes' => $notes, 'planError' => $planError,
+    'blocked' => $blocked, 'plan' => $plan, 'notes' => $notes, 'planError' => $planError, 'planBudget' => $planBudget,
   ]);
 }
 

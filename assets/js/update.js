@@ -42,6 +42,8 @@
     if (j.plan) {
       h += '<details class="up-files"><summary><b>' + j.plan.files.length + '</b> ไฟล์ที่จะเปลี่ยน · ' + size(j.plan.bytes) + '</summary>'
          + '<ul class="up-list">' + j.plan.files.map(fileRow).join('') + '</ul></details>';
+    } else if (j.planBudget) {
+      h += '<div class="up-note">รายการไฟล์ละเอียดจะตรวจตอนกดอัปเดต (ทำเบื้องหลัง ไม่ติดเวลาของหน้าเว็บ) · ขั้น "ตรวจไฟล์" อาจใช้เวลาหลายนาที</div>';
     } else {
       h += '<div class="up-note warn">อ่านรายการไฟล์จาก GitHub ไม่ได้ ระบบจะดาวน์โหลดเป็น ZIP ทั้งก้อน (ใช้เวลาหลายนาที)</div>';
     }

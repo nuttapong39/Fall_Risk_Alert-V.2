@@ -34,7 +34,7 @@ function ckh_nav_item(array $it, string $cur, array $counts): string {
     $t = 'ยังไม่ส่ง ' . $c['n'] . ' รายการใน 30 วัน' . ($c['failed'] ? ' (ส่งไม่สำเร็จ ' . $c['failed'] . ')' : '');
     $h .= '<span class="nav-count' . ($c['failed'] ? ' has-fail' : '') . '" title="' . $t . '">' . $c['n'] . '</span>';
   }
-  if ($key === 'about') $h .= '<span class="nav-badge is-new" id="navAboutBadge" hidden></span>';
+  if ($key === 'settings') $h .= '<span class="nav-badge is-upd" id="navUpdBadge" hidden>รุ่นใหม่</span><span class="nav-badge is-new" id="navAboutBadge" hidden></span>';
   return $h . '</a>';
 }
 ?>
@@ -282,6 +282,10 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   background: var(--red); color: #fff;
   font-size: .6rem; min-width: 17px; padding: 1px 5px; text-align: center;
 }
+/* ป้าย "รุ่นใหม่" = บน GitHub มีเวอร์ชันใหม่กว่าที่ติดตั้ง (เบราว์เซอร์เช็คเองวันละครั้ง) */
+.nav-badge.is-upd { background: #f59e0b; width: 10px; height: 10px; padding: 0; font-size: 0; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(245,158,11,.35); }
+.nav-badge[hidden] { display: none; }
+.nav-badge.is-upd + .nav-badge { margin-left: 4px; }
 
 .nav-section-label {
   padding: 14px 8px 4px;
@@ -622,7 +626,7 @@ $navGroups = ckh_nav_groups();
       if ($it[0] === 'fracture') { echo ckh_nav_item($it, $cur, $counts); unset($navGroups['patient'][1][$i]); }
     } ?>
 
-    <?php foreach ($navGroups as $grp => [$title, $items]): ?>
+    <?php foreach ($navGroups as $grp => [$title, $items]): if ($grp === 'settings') continue; ?>
     <div class="nav-group" data-grp="<?= $grp ?>">
       <button type="button" class="nav-group-head" onclick="toggleNavGroup(this)">
         <span><?= $title ?></span><?= ic('chevron-down', 14, 'nav-group-arrow') ?>
@@ -631,7 +635,11 @@ $navGroups = ckh_nav_groups();
         <?php foreach ($items as $it) echo ckh_nav_item($it, $cur, $counts); ?>
       </div>
     </div>
-    <?php endforeach; ?>
+    <?php endforeach;
+    // เมนูตั้งค่าเหลือรายการเดียว — หน้าย่อยทั้ง 5 สลับกันด้วยแท็บบนหน้า (partials/settings_tabs.php) จึงไฮไลต์ทุกหน้าในกลุ่ม
+    $setKeys = array_map(fn($m) => $m[0], $navGroups['settings'][1]);
+    echo '<div class="nav-section-label">ระบบ</div>';
+    echo ckh_nav_item($navGroups['settings'][1][0], in_array($cur, $setKeys, true) ? 'settings' : $cur, $counts); ?>
 <?php })($PAGE_KEY, nav_queue_counts($dbcon ?? null)); ?>
 
   </nav>
@@ -666,6 +674,26 @@ $navGroups = ckh_nav_groups();
     el.textContent = n > 9 ? '9+' : String(n);
     el.title = 'มี ' + n + ' รุ่นที่ยังไม่ได้อ่าน';
     el.hidden = false;
+  })();
+
+  /* ป้าย "รุ่นใหม่": เบราว์เซอร์ถาม GitHub เองไม่เกินวันละครั้ง (ไม่ผ่าน server เพื่อไม่ให้หน้าไหนช้า)
+     พลาด/ออกเน็ตไม่ได้ = เงียบ ไม่มีป้าย · จำผลไว้ใน localStorage */
+  (function(){
+    var cur = <?= json_encode(defined('APP_VERSION') ? APP_VERSION : '', JSON_UNESCAPED_UNICODE) ?>;
+    var el  = document.getElementById('navUpdBadge');
+    if (!el || !cur) return;
+    var KEY = 'ckh-latest-version', DAY = 86400000, c = null;
+    try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+    var show = function(v){ el.hidden = !(v && v > cur); if (!el.hidden) el.title = 'มีเวอร์ชันใหม่ ' + v + ' — เข้าเมนูนี้เพื่ออัปเดต'; };
+    if (c && c.v && Date.now() - c.t < DAY) { show(c.v); return; }
+    fetch('https://raw.githubusercontent.com/nuttapong39/Fall_Risk_Alert-V.2/master/VERSION', { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.text() : ''; })
+      .then(function(t){
+        t = (t || '').trim();
+        if (!/^\d{4}\.\d{2}\.\d{2}\.\d{4}$/.test(t)) return;
+        try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), v: t })); } catch(e){}
+        show(t);
+      }).catch(function(){});
   })();
   </script>
 

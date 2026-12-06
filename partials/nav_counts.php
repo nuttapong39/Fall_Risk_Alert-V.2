@@ -54,7 +54,7 @@ if (!function_exists('ckh_nav_groups')) {
         ['drugs_alert','drugs_alert.php','pill-bottle','Drug Alert','#65a30d'],
       ]],
       'settings' => ['ตั้งค่าระบบ', [
-        ['settings','settings.php','settings','ตั้งค่าทั่วไป'],
+        ['settings','settings.php','settings','ตั้งค่า &amp; Update Version'],
         ['db_config','db_config_admin.php','database','ฐานข้อมูล'],
         ['moph_keys','moph_keys_admin.php','key-round','MOPH Key และ Telegram'],
         ['flex_editor','flex_editor.php','palette','ข้อความ LINE'],

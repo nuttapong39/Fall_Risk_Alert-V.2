@@ -16,6 +16,10 @@ Single-context repo — one CONTEXT.md + docs/adr/ at the repo root. See `docs/a
 
 Before adding/changing any feature or module, read `work-flow.md` at the repo root — it documents the data-flow architecture, the read-only HOSxP invariant, and known gaps.
 
+### Release / version
+
+Every time `VERSION` is bumped, also add a matching What's New section to `docs/release-notes.html` (`<section class="rel" data-version="<same as VERSION>">`, newest first) and an entry in `CHANGELOG.md`. Details are at the top of `CHANGELOG.md`.
+
 ## Language
 Always communicate in Thai (ภาษาไทย) for all responses, questions, and recommendations.
 

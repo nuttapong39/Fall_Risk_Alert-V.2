@@ -25,6 +25,9 @@ function upd_branch_block(string $app): ?string {
   return "เครื่องนี้ใช้ git และอยู่กิ่ง \"$branch\" ไม่ใช่ master — ไม่อัปเดตเพื่อกันทับงานที่กำลังพัฒนา";
 }
 
+/** ตรวจไฟล์เกินเวลาที่กำหนด (ใช้กับปุ่มบนหน้าเว็บที่ถูกตัดเวลา) */
+class UpdBudgetError extends RuntimeException {}
+
 function upd_curl() {
   static $ch = null;                          // ใช้ handle เดิมเพื่อ keep-alive ตอนโหลดหลายไฟล์
   if ($ch === null) $ch = curl_init();
@@ -135,9 +138,10 @@ function upd_tracked(string $app): array {
  * เทียบเครื่องกับเวอร์ชันใหม่: คืน [['p' => path, 'k' => new|mod|del, 'size' => , 'sha' => ]] โดย VERSION อยู่ท้ายสุด
  * $only = เทียบเฉพาะพาธเหล่านี้ (null = ทุกไฟล์) · $deletable = พาธที่ลบได้ถ้ายังอยู่ในเครื่อง (null = ใช้ $tracked ทั้งหมด)
  */
-function upd_plan(string $app, array $files, array $tracked = [], ?array $only = null, ?array $deletable = null): array {
+function upd_plan(string $app, array $files, array $tracked = [], ?array $only = null, ?array $deletable = null, ?float $deadline = null): array {
   $changes = [];
   foreach ($only === null ? array_keys($files) : array_unique($only) as $p) {
+    if ($deadline !== null && microtime(true) > $deadline) throw new UpdBudgetError('ตรวจรายการไฟล์ไม่ทันเวลา');
     $p = (string)$p;
     if (!isset($files[$p])) continue;
     $f = $files[$p];
@@ -159,13 +163,13 @@ function upd_plan(string $app, array $files, array $tracked = [], ?array $only =
  * ซึ่งรอบแรกบนเครื่องที่มี antivirus ใช้เวลาเป็นนาที) · ถ้าหาไม่ได้/ผิดพลาดใดๆ ถอยกลับไปเทียบทุกไฟล์เหมือนเดิม
  * ข้อจำกัด: ไฟล์ที่ รพ. แก้เองและรุ่นใหม่ไม่ได้แตะ จะไม่ถูกตรวจ (ซึ่งก็ไม่ควรถูกทับอยู่แล้ว)
  */
-function upd_plan_for(string $app, array $remote): array {
+function upd_plan_for(string $app, array $remote, ?float $deadline = null): array {
   try {
     $base = $remote['commit'] ? upd_installed_base($app) : null;
     $diff = $base ? upd_changed_paths($base, $remote['commit']) : null;
   } catch (Throwable $e) { $diff = null; }
-  if ($diff === null) return upd_plan($app, $remote['files'], upd_tracked($app));
-  return upd_plan($app, $remote['files'], $diff['removed'] ? upd_tracked($app) : [], $diff['paths'], $diff['removed']);
+  if ($diff === null) return upd_plan($app, $remote['files'], upd_tracked($app), null, null, $deadline);
+  return upd_plan($app, $remote['files'], $diff['removed'] ? upd_tracked($app) : [], $diff['paths'], $diff['removed'], $deadline);
 }
 
 function upd_mkdir(string $dir): void {

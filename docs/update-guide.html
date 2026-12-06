@@ -292,6 +292,9 @@ https://raw.githubusercontent.com/nuttapong39/Fall_Risk_Alert-V.2/master/task/up
       <div class="ts a"><h4><span class="q">▲</span> กด "ตรวจสอบอัปเดต" แล้วขึ้น "เชื่อมต่อ GitHub ไม่สำเร็จ"</h4>
         <p><span class="fix">แก้:</span> เครื่อง server ต้องออกอินเทอร์เน็ตไปยัง <code class="inl">github.com</code>/<code class="inl">raw.githubusercontent.com</code> ได้ — เช็ค firewall/proxy ขององค์กร</p></div>
 
+      <div class="ts a"><h4><span class="q">▲</span> กด "ตรวจสอบอัปเดต" แล้วค้างนาน 3–5 นาที จบด้วย "เชื่อมต่อไม่สำเร็จ" (เครื่องที่เป็นรุ่น 2026.12.06.0056 หรือ 0123)</h4>
+        <p><span class="fix">แก้:</span> รุ่นสองรุ่นนี้ตรวจโดยอ่านทุกไฟล์ในเครื่อง ช้าจนเว็บเซิร์ฟเวอร์ตัดการเชื่อมต่อ — ที่เครื่อง server ดับเบิลคลิก <code class="inl">task\update.bat</code> หนึ่งครั้ง (รันนอกเว็บ ไม่ถูกตัดเวลา อาจนานหลายนาที) หลังจากนั้นได้รุ่นที่ตรวจเฉพาะไฟล์ที่เปลี่ยน ใช้ปุ่มบนหน้าเว็บได้ตามปกติ</p></div>
+
       <div class="ts a"><h4><span class="q">▲</span> อัปเดตเสร็จแต่เวอร์ชันในหน้าเว็บไม่เปลี่ยน</h4>
         <p><span class="fix">แก้:</span> รีเฟรชหน้าเว็บ (Ctrl+F5) — ถ้ายังไม่เปลี่ยน ดู <code class="inl">VERSION</code> ในโฟลเดอร์ติดตั้งว่าอัปเดตจริงไหม</p></div>
 
