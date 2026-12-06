@@ -114,6 +114,13 @@ a:hover{text-decoration:underline}
 .pts li::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--blue);
   flex:0 0 auto; margin-top:.62em}
 .pts li b{color:var(--ink); font-weight:600}
+.steps{list-style:none; counter-reset:st; padding:0; margin:12px 0 0; display:grid; gap:9px}
+.steps li{counter-increment:st; display:flex; align-items:flex-start; gap:10px; font-size:.95rem; color:var(--ink-2)}
+.steps li::before{content:counter(st); flex:none; width:22px; height:22px; border-radius:50%; background:var(--blue); color:#fff;
+  font-family:"Kanit"; font-weight:600; font-size:.8rem; display:grid; place-items:center; margin-top:2px}
+.steps li b{color:var(--ink); font-weight:600}
+.steps li code{font-family:"JetBrains Mono"; font-size:.82rem; background:rgba(148,163,184,.18); color:var(--ink); padding:1px 6px; border-radius:5px; word-break:break-all}
+.how{font-family:"Kanit"; font-weight:600; margin:16px 0 0; color:var(--ink)}
 
 .note{display:grid; grid-template-columns:auto 1fr; gap:11px; padding:13px 15px; border-radius:11px;
   border:1px solid var(--amber-line); background:var(--amber-soft); font-size:.92rem; margin:16px 0 0}
@@ -159,7 +166,7 @@ footer b{font-family:"Kanit"; color:var(--ink)}
         <span class="rel-date">6 ธ.ค. 2569</span>
       </div>
       <h2>แท็บ "ส่งยอดจังหวัด" สำหรับแดชบอร์ดระดับจังหวัด</h2>
-      <p class="lead">เตรียมส่งยอดสถิติผู้สูงอายุกระดูกหักขึ้นแดชบอร์ดรวมของจังหวัด ปิดไว้ก่อน ไม่ตั้งค่าก็ไม่มีอะไรเปลี่ยน</p>
+      <p class="lead">ส่งยอดสถิติผู้สูงอายุกระดูกหักขึ้นแดชบอร์ดรวมของจังหวัดน่าน ดูผลได้ที่ <b>medalert-province.vercel.app</b> ปิดไว้ก่อน ไม่ตั้งค่าก็ไม่มีอะไรเปลี่ยน</p>
 
       <div class="where">
         <div class="ic k">→</div>
@@ -172,6 +179,18 @@ footer b{font-family:"Kanit"; color:var(--ink)}
         <li><b>ปิดไว้เป็นค่าเริ่มต้น</b> จะส่งก็ต่อเมื่อใส่ URL และ Report Key จากผู้ดูแลแล้วเปิดสวิตช์</li>
         <li><b>ส่งอัตโนมัติวันละครั้ง</b> ไม่ต้องติดตั้งงานตั้งเวลาเพิ่ม และถ้าส่งไม่ได้ก็ไม่กระทบการแจ้งเตือนผู้ป่วย</li>
       </ul>
+
+      <div class="how">ขั้นตอนเข้าร่วม (ทำครั้งเดียว ประมาณ 10 นาที)</div>
+      <ol class="steps">
+        <li><span><b>ขอ Report Key</b> จากผู้ดูแลแดชบอร์ด (รพ.เชียงกลาง) โดยแจ้งชื่อ รพ. รหัสสถานบริการ 5 หลัก และรหัสอำเภอ 4 หลัก (เช่น 5509 = เชียงกลาง) คีย์ขึ้นต้น <code>mak_</code></span></li>
+        <li><span><b>อัปเดต MedAlert</b> เป็นรุ่นนี้ แล้วเปิดแท็บ <b>ส่งยอดจังหวัด</b> กรอก URL ปลายทาง <code>https://medalert-province.vercel.app/api/report</code> วาง Report Key และรหัสจังหวัด <code>55</code> แล้วกด <b>บันทึก</b></span></li>
+        <li><span>กด <b>ดูข้อมูลที่จะส่ง</b> เพื่อตรวจว่ามีแต่ตัวเลขและรหัส ไม่มีชื่อหรือ HN (ยังไม่ส่งออกไป)</span></li>
+        <li><span>กด <b>ส่งย้อนหลังทั้งหมด</b> ครั้งแรก เพื่อให้กราฟและการเทียบปีงบครบตั้งแต่ ต.ค. 2565 ส่งซ้ำกี่ครั้งก็ไม่ทำให้ยอดเบิ้ล เพราะระบบแทนที่ข้อมูลช่วงเดิมทั้งชุด</span></li>
+        <li><span>เมื่อสถานะการส่งล่าสุดขึ้นว่าสำเร็จ เปิดสวิตช์ <b>ส่งอัตโนมัติวันละครั้ง</b> แล้วกด <b>บันทึก</b></span></li>
+        <li><span>เปิดหน้าแดชบอร์ดตรวจว่ามีชื่อ รพ. ในตาราง "โรงพยาบาลที่เข้าร่วม" (หน้าเว็บเก็บแคชได้นานถึง 1 ชั่วโมง ถ้ายังเป็น 0 ให้รอสักครู่)</span></li>
+      </ol>
+
+      <div class="note"><div class="ic k">!</div><div><b>Report Key เปรียบเหมือนรหัสผ่านของ รพ.</b> ห้ามโพสต์ในไลน์กลุ่มหรือเอกสารที่เผยแพร่ ถ้าหลุดให้แจ้งผู้ดูแลยกเลิกและออกใหม่ได้ทันที · ต้องเปิดงาน Fracture ใน Task Scheduler ไว้ เพราะการส่งทำต่อท้ายงานนี้</div></div>
     </section>
 
     <!-- ══════════════════════════════════════════════════════════════ -->
