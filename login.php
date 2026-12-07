@@ -73,17 +73,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /* ── MedAlert Design Tokens ───────────────────────────────── */
 :root {
-  --primary:   #1A6FBB;   /* MedAlert blue    */
-  --primary-2: #2a85d0;   /* lighter blue     */
+  --primary:   #059669;   /* เขียวเดียวกับเมนูโมดูลหลัก (พลัดตกหกล้ม) */
+  --primary-2: #10b981;
   --alert:     #E63946;   /* alert red        */
-  --dark:      #1C2B3A;   /* dark navy        */
+  --dark:      #052e26;   /* เขียวเข้ม        */
   --text:      #0f172a;
   --muted:     #64748b;
   --border:    #e2e8f0;
-
-  /* legacy aliases (used by Bootstrap overrides) */
-  --blue:   var(--primary);
-  --blue-2: var(--primary-2);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -93,7 +89,7 @@ body {
   font-size: 16px;
   font-weight: 300;
   -webkit-font-smoothing: antialiased;
-  background: #eef4fb;
+  background: #ecfdf5;
   display: flex;
   align-items: stretch;
   min-height: 100vh;
@@ -103,7 +99,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 /* ── LEFT panel ───────────────────────────────────────────── */
 .login-left {
   flex: 1;
-  background: linear-gradient(150deg, var(--dark) 0%, var(--primary) 55%, var(--primary-2) 100%);
+  background: linear-gradient(160deg, var(--dark) 0%, #065f46 55%, #047857 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -111,6 +107,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   padding: 48px 40px;
   position: relative;
   overflow: hidden;
+  min-width: 0;
 }
 
 /* decorative blobs */
@@ -136,34 +133,31 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   pointer-events: none;
 }
 
-/* logo wrapper with glow ring */
-.ll-logo-wrap {
-  position: relative;
-  width: 300px; height: 300px;
-  display: grid; place-items: center;
-  margin-bottom: 28px;
+/* โล่ + เส้นชีพจรพาดหลัง ในระดับเดียวกับเส้นขาวในรูป (57.7% จากบนของรูป) */
+.ll-logo {
+  position: relative; width: 100%;
+  display: flex; justify-content: center;
+  margin-bottom: 24px;
 }
-.ll-logo-wrap::before {
-  content: "";
-  position: absolute; inset: 0;
-  border-radius: 50%;
-  background: rgba(255,255,255,.08);
-  border: 2px solid rgba(255,255,255,.2);
-}
-/* outer glow pulse ring */
-.ll-logo-wrap::after {
-  content: "";
-  position: absolute; inset: -12px;
-  border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.09);
-  pointer-events: none;
-}
-.ll-logo-wrap img {
-  width: 240px; height: 240px;
-  object-fit: contain;
-  border-radius: 28px;
-  filter: drop-shadow(0 8px 32px rgba(0,0,0,.5));
+.ll-logo img {
+  width: 260px; max-width: 100%; height: auto;
   position: relative; z-index: 1;
+  filter: drop-shadow(0 14px 28px rgba(0,0,0,.35));
+}
+.ll-pulse {
+  position: absolute; left: -40px; top: 57.7%;
+  width: calc(100% + 80px); height: 120px;
+  transform: translateY(-50%);
+  fill: none; stroke: #6ee7b7; stroke-width: 2.5;
+  stroke-linecap: round; stroke-linejoin: round;
+  opacity: .55; pointer-events: none;
+  animation: pulse-draw 4s linear infinite;
+}
+.ll-pulse path { vector-effect: non-scaling-stroke; }
+@keyframes pulse-draw {
+  0%        { clip-path: inset(0 100% 0 0); opacity: .55; }
+  60%, 85%  { clip-path: inset(0 0 0 0);    opacity: .55; }
+  100%      { clip-path: inset(0 0 0 0);    opacity: 0; }
 }
 
 .ll-title {
@@ -173,7 +167,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 }
 .ll-title em {
   font-style: normal;
-  color: var(--alert);
+  color: #ff7a7a;   /* แดงอ่อนลง ให้อ่านออกบนพื้นเขียวเข้ม */
 }
 .ll-sub {
   font-size: 1rem; color: rgba(255,255,255,.78);
@@ -194,22 +188,23 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 }
 .ll-badges {
   display: flex; gap: 8px; flex-wrap: wrap;
-  justify-content: center; margin-top: 4px;
+  justify-content: center; margin-top: 10px;
 }
 .ll-badge {
   display: flex; align-items: center; gap: 6px;
   background: rgba(255,255,255,.1);
-  border: 1px solid rgba(255,255,255,.15);
+  border: 1px solid rgba(255,255,255,.18);
   border-radius: 999px;
   padding: 5px 13px;
   font-size: .78rem; color: rgba(255,255,255,.92);
-  backdrop-filter: blur(4px);
 }
 .ll-badge .msi { font-size: .95rem; }
-.ll-badge.is-alert {
-  background: rgba(230,57,70,.2);
-  border-color: rgba(230,57,70,.35);
+.ll-badge.is-main {
+  background: #fff; border-color: #fff; color: #047857;
+  font-size: .95rem; font-weight: 600; padding: 7px 18px;
+  box-shadow: 0 8px 20px rgba(0,0,0,.22);
 }
+.ll-badge.is-main .msi { font-size: 1.15rem; }
 
 /* ── RIGHT form ───────────────────────────────────────────── */
 .login-right {
@@ -225,24 +220,10 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 
 .form-card { width: 100%; max-width: 380px; margin: auto 0; }  /* auto margin จัดกลางโดยไม่ตัดด้านบนเมื่อจอเตี้ย */
 
-.form-top { text-align: center; margin-bottom: 32px; }
+.form-top { text-align: center; margin-bottom: 28px; }
 
-/* logo box — white card with shadow */
-.form-logo {
-  width: 160px; height: 160px;
-  border-radius: 28px;
-  background: #fff;
-  border: 2px solid rgba(26,111,187,.14);
-  display: grid; place-items: center;
-  margin: 0 auto 20px;
-  padding: 12px;
-  box-shadow: 0 12px 36px rgba(26,111,187,.2), 0 3px 8px rgba(0,0,0,.07);
-  overflow: hidden;
-}
-.form-logo img {
-  width: 100%; height: 100%;
-  object-fit: contain;
-}
+/* โลโก้เล็ก แสดงเฉพาะจอมือถือ (จอใหญ่มีฝั่งซ้ายแล้ว) */
+.form-top img { width: 112px; height: auto; margin-bottom: 8px; }
 
 /* brand name above form */
 .form-brand {
@@ -250,13 +231,14 @@ h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   color: var(--primary);
   letter-spacing: -.01em;
   line-height: 1;
+  margin-bottom: 14px;
 }
 .form-brand em {
   font-style: normal;
   color: var(--alert);
 }
-.form-title { font-size: 1.1rem; font-weight: 600; color: var(--text); margin-top: 6px; }
-.form-sub   { font-size: .82rem; color: var(--muted); margin-top: 3px; }
+.form-title { font-size: 1.5rem; font-weight: 600; color: var(--text); }
+.form-sub   { font-size: .88rem; color: var(--muted); margin-top: 4px; }
 
 label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 6px; display: block; }
 
@@ -273,7 +255,7 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
 }
 .form-control:focus {
   border-color: var(--primary-2);
-  box-shadow: 0 0 0 3px rgba(26,111,187,.15);
+  box-shadow: 0 0 0 3px rgba(5,150,105,.18);
 }
 
 .pw-toggle {
@@ -291,30 +273,43 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
   width: 100%; border: none;
   padding: .75rem 1rem;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--primary-2), var(--primary));
+  background: linear-gradient(135deg, var(--primary), #047857);
+  position: relative; overflow: hidden;
   color: #fff; font-weight: 700; font-size: 1rem;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(26,111,187,.38);
+  box-shadow: 0 6px 20px rgba(5,150,105,.35);
   transition: filter .15s, transform .1s;
   display: flex; align-items: center; justify-content: center; gap: 8px;
 }
 .btn-login:hover  { filter: brightness(1.07); }
 .btn-login:active { transform: translateY(1px); }
 .btn-login:disabled { opacity: .7; cursor: wait; }
-
-.divider {
-  display: flex; align-items: center; gap: .75rem;
-  color: #cbd5e1; margin: 20px 0;
-  font-size: .75rem;
+/* แสงสะท้อนวิ่งผ่านปุ่มตอนชี้เมาส์ */
+.btn-login::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent);
+  transform: skewX(-20deg); pointer-events: none;
 }
-.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.btn-login:not(:disabled):hover::after { animation: btn-shine .75s ease; }
+@keyframes btn-shine { to { left: 120%; } }
 
-.register-link { text-align: center; font-size: .88rem; color: var(--muted); }
+/* ลอยในช่องว่างใต้ช่องรหัสผ่าน ไม่ดันปุ่ม (ไม่งั้นตอน blur ปุ่มขยับก่อนปล่อยเมาส์ คลิกหาย) */
+.caps-hint { position: absolute; top: 100%; left: 0; margin-top: 2px; font-size: .78rem; line-height: 1.3; color: #b45309; }
+
+.register-link { text-align: center; font-size: .88rem; color: var(--muted); margin-top: 20px; }
 .register-link a { color: var(--primary); font-weight: 600; text-decoration: none; }
 .register-link a:hover { text-decoration: underline; }
 
 .credit { text-align: center; font-size: .72rem; color: #94a3b8; margin-top: 24px; line-height: 1.6; }
+
+/* เนื้อหาลอยขึ้นตอนเปิดหน้า จบใน 0.6 วินาที (พิมพ์ได้ทันที) */
+.rise { animation: rise .45s ease-out both; animation-delay: var(--d, 0s); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .ll-pulse, .btn-login:not(:disabled):hover::after { animation: none; }
+}
 
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 767.98px) {
@@ -323,7 +318,7 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
   .ll-title { font-size: 1.6rem; }
   .ll-badges { display: none; }
   .login-right {
-    width: 100%; padding: 32px 24px;
+    width: 100%; flex: 1; padding: 32px 24px;
     border-left: none; border-top: 1px solid var(--border);
   }
 }
@@ -335,36 +330,41 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
 <div class="login-left d-none d-md-flex flex-column align-items-center justify-content-center">
   <div class="deco-ring"></div>
 
-  <div class="ll-logo-wrap">
-    <img src="img/New_Logo.png" alt="MedAlert Logo">
+  <div class="ll-logo rise">
+    <svg class="ll-pulse" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 60 H70 L85 48 L100 60 H120 L135 14 L155 106 L172 38 L186 60 H814 L828 38 L845 106 L865 14 L880 60 H900 L915 48 L930 60 H1000"/>
+    </svg>
+    <img src="img/medalert_shield.png" width="520" height="462" alt="MedAlert">
   </div>
 
-  <h1 class="ll-title">Med<em>Alert</em></h1>
-  <p class="ll-sub">
+  <h1 class="ll-title rise" style="--d:.05s">Med<em>Alert</em></h1>
+  <p class="ll-sub rise" style="--d:.08s">
     ระบบแจ้งเตือนทางการแพทย์<br>
     <?= htmlspecialchars(defined('HOSPITAL_FULL') ? HOSPITAL_FULL : 'โรงพยาบาลเชียงกลาง · จ.น่าน') ?>
   </p>
 
-  <div class="ll-divider"></div>
+  <div class="ll-divider rise" style="--d:.1s"></div>
 
-  <div class="ll-badges">
-    <div class="ll-badge is-alert"><span class="msi">falling</span> พลัดตก / หกล้ม</div>
-    <div class="ll-badge"><span class="msi">coronavirus</span> ไข้เลือดออก</div>
-    <div class="ll-badge"><span class="msi">biotech</span> เลปโต / สครับ</div>
-    <div class="ll-badge"><span class="msi">health_and_safety</span> STI</div>
-    <div class="ll-badge"><span class="msi">medication</span> Drug Monitor</div>
-    <div class="ll-badge"><span class="msi">monitor_heart</span> ผู้ป่วยเสี่ยง</div>
+  <div class="rise" style="--d:.12s">
+    <div class="d-flex justify-content-center">
+      <div class="ll-badge is-main"><span class="msi">falling</span> พลัดตก / หกล้ม</div>
+    </div>
+    <div class="ll-badges">
+      <div class="ll-badge"><span class="msi">groups</span> กลุ่มผู้ป่วย</div>
+      <div class="ll-badge"><span class="msi">coronavirus</span> โรคติดต่อ</div>
+      <div class="ll-badge"><span class="msi">science</span> เภสัชและแล็บ</div>
+    </div>
   </div>
 </div>
 
 <!-- ═══════════════ RIGHT form ═══════════════ -->
 <div class="login-right">
-  <div class="form-card">
+  <div class="form-card rise" style="--d:.1s">
     <div class="form-top">
-      <div class="form-logo">
-        <img src="img/New_Logo.png" alt="MedAlert">
+      <div class="d-md-none">
+        <img src="img/medalert_shield.png" width="520" height="462" alt="">
+        <div class="form-brand">Med<em>Alert</em></div>
       </div>
-      <div class="form-brand">Med<em>Alert</em></div>
       <div class="form-title">เข้าสู่ระบบ</div>
       <div class="form-sub"><?= htmlspecialchars(defined('HOSPITAL_FULL') ? HOSPITAL_FULL : 'โรงพยาบาลเชียงกลาง · จ.น่าน') ?></div>
     </div>
@@ -391,7 +391,7 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
         </div>
       </div>
 
-      <div class="mb-4">
+      <div class="mb-4 position-relative">
         <label class="lbl" for="password">
           <span class="msi me-1" style="color:var(--muted)">lock</span>
           รหัสผ่าน (Password)
@@ -405,6 +405,7 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
             <span class="msi" id="pwIcon">visibility</span>
           </button>
         </div>
+        <div class="caps-hint" id="capsHint" role="status" hidden><span class="msi me-1">keyboard_capslock</span>Caps Lock เปิดอยู่</div>
       </div>
 
       <button class="btn-login" type="submit" id="submitBtn">
@@ -412,8 +413,6 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
       </button>
 
     </form>
-
-    <div class="divider">หรือ</div>
 
     <div class="register-link">
       ยังไม่มีบัญชีผู้ใช้?
@@ -438,6 +437,13 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
     pwInput.type       = show ? 'text' : 'password';
     pwIcon.textContent = show ? 'visibility_off' : 'visibility';
   });
+
+  /* เตือน Caps Lock ขณะอยู่ในช่องรหัสผ่าน */
+  const capsHint = document.getElementById('capsHint');
+  ['keydown', 'keyup', 'mousedown'].forEach(type => pwInput.addEventListener(type, e => {
+    if (e.getModifierState) capsHint.hidden = !e.getModifierState('CapsLock');   // autofill ส่ง event ที่ไม่มีเมธอดนี้
+  }));
+  pwInput.addEventListener('blur', () => { capsHint.hidden = true; });
 
   /* Disable button on submit */
   const form      = document.getElementById('loginForm');
@@ -468,8 +474,12 @@ label.lbl { font-weight: 600; font-size: .85rem; color: #334155; margin-bottom: 
         title: 'เข้าสู่ระบบไม่สำเร็จ',
         text: err,
         confirmButtonText: 'ตกลง',
-        confirmButtonColor: '#1A6FBB'
-      }).then(() => { document.getElementById('username').focus(); });
+        confirmButtonColor: '#059669',
+        returnFocus: false
+      }).then(() => {
+        const user = document.getElementById('username');
+        (user.value ? pwInput : user).focus();
+      });
     }
   });
 </script>
